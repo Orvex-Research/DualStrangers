@@ -150,7 +150,7 @@ test('search engines: unique titles, canonical links, valid structured data, no 
 
 test('CAPTCHA: with a site key, guests and staff both send a token (Turnstile itself is simulated)', async () => {
   const p = await person(), sent = [];
-  await p.route('**/config.js', async r => { const x = await r.fetch(); return r.fulfill({ response: x, body: (await x.text()).replace('"turnstileSiteKey":""', '"turnstileSiteKey":"k"') }); });
+  await p.route('**/config.js*', async r => { const x = await r.fetch(); return r.fulfill({ response: x, body: (await x.text()).replace('"turnstileSiteKey":""', '"turnstileSiteKey":"k"') }); });
   await p.route('https://challenges.cloudflare.com/**', r => r.fulfill({ contentType: 'text/javascript', body: 'window.turnstile = { render: (e, o) => setTimeout(() => o.callback("tok"), 50) }' }));
   p.on('request', r => /auth\/v1\/(signup|token)/.test(r.url()) && r.method() === 'POST' && sent.push(r.postDataJSON().gotrue_meta_security?.captcha_token));
   await p.goto(BASE + '/text/'); await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
