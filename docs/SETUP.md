@@ -4,13 +4,9 @@ Do these steps in order. Steps 1 to 6 are required.
 
 ## 1. Create the database
 
-In the [Supabase dashboard](https://supabase.com/dashboard), open **SQL Editor**. For each file below, paste the whole content into a new query and press **Run**:
+In the [Supabase dashboard](https://supabase.com/dashboard), open **SQL Editor → New query**. Copy the whole of [`supabase/setup.sql`](../supabase/setup.sql) (use GitHub's **Copy raw file** button), paste it, and press **Run**. "Success. No rows returned" means it worked.
 
-1. `supabase/migrations/20261223000001_schema.sql`
-2. `supabase/migrations/20261223000002_functions.sql`
-3. `supabase/migrations/20261223000003_security.sql`
-
-They are safe to run again. If the third prints a notice that `pg_cron` is not available, turn on **pg_cron** under Database → Extensions and run the third file again. It ends dead sessions and deletes old data every minute.
+It is safe to run again. If it prints a notice that `pg_cron` is not available, turn on **pg_cron** under Database → Extensions and run it again. It ends dead sessions and deletes old data every minute.
 
 This also creates the photo storage (`avatars` bucket, 512 KB, JPEG and WebP only) and the Realtime publication. It also creates the `branding` bucket for the logo. There is nothing to set up by hand for these.
 

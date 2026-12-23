@@ -12,7 +12,8 @@ Random video and text chat between adults, anywhere in the world. No sign-up. St
 | `scripts/build.mjs`, `.github/workflows/publish.yml` | Publish the website to GitHub Pages |
 | `public/admin/` | The admin console: Dashboard, Live Center, Users, Reports, Support, Matching, Countries, Roles, Logs, Branding, Settings |
 | `.env.example` | The settings the site needs, stored as GitHub Actions secrets |
-| `supabase/migrations/` | Database: tables, server-side rules, access policies. Run in order. |
+| `supabase/setup.sql` | The complete database in one file. Paste it into the Supabase SQL Editor. |
+| `supabase/migrations/` | The same, in three parts for developers |
 | `supabase/functions/turn-credentials/` | Optional: short-lived TURN credentials |
 | `tests/` | Developer tests. Not published and not needed to run the site. |
 

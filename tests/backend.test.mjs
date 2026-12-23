@@ -2,6 +2,12 @@ import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql, client, guest, account, login, rpc, fails, reset, uuid, sleep } from './helpers.mjs';
 
+test('supabase/setup.sql is the three migrations joined', async () => {
+  const { readFile, readdir } = await import('node:fs/promises'), dir = new URL('../supabase/migrations/', import.meta.url), parts = [];
+  for (const f of (await readdir(dir)).sort()) parts.push(await readFile(new URL(f, dir), 'utf8'));
+  assert.ok((await readFile(new URL('../supabase/setup.sql', import.meta.url), 'utf8')).endsWith(parts.join('')));
+});
+
 let ownerAccount, owner;
 const clean = () => sql(`delete from public.video_queue; delete from public.active_session_members; delete from private.rate_limits; update public.video_sessions set status='ended', ended_at=coalesce(ended_at, now()) where status<>'ended'`);
 
