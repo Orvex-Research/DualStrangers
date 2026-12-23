@@ -248,6 +248,7 @@ begin
     'settings', (select jsonb_object_agg(key, value) from public.platform_settings where is_public),
     'genders', (select jsonb_agg(jsonb_build_object('code', code, 'label', label, 'queue', queue_enabled, 'seek', seek_enabled) order by sort_order, code)
                 from public.gender_options where enabled),
+    'brand', (select jsonb_object_agg(split_part(name, '.', 1), extract(epoch from updated_at)::bigint) from storage.objects where bucket_id = 'branding'),
     'online', case when private.flag('show_online_count') then
       (select count(*) from public.user_presence where last_seen_at > now() - interval '75 seconds') end);
 end $$;

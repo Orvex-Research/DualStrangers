@@ -12,17 +12,16 @@
 
 - **Reported chats are the reporter's copy.** Since nothing is stored, nobody can verify it, and the console says so. Treat it as a statement, not as proof.
 - **Countries** are kept with the last-online time and shown to staff as totals only.
-- **Configuration lives in Cloudflare variables**, not in this repository. The project URL and publishable key still reach every visitor's browser, because the browser talks to Supabase directly. That is how Supabase is designed, and access rules, not secrecy, protect the data. The key that must stay secret is `sb_secret_…`, which this project never uses.
-- **The Content-Security-Policy allows any `*.supabase.co` address**, because the repository does not contain the project name.
+- **Configuration lives in GitHub Actions secrets**, not in this repository. The project URL and publishable key still reach every visitor's browser, because the browser talks to Supabase directly. That is how Supabase is designed, and access rules, not secrecy, protect the data. The key that must stay secret is `sb_secret_…`, which this project never uses.
+- **GitHub Pages cannot send security headers.** The Content-Security-Policy is therefore in each page, narrowed to your Supabase project when publishing. Protection against being framed by other sites is done by script, which is weaker than a header. If the domain runs through Cloudflare, add the header `X-Frame-Options: DENY` under Rules → Transform Rules → Modify Response Header.
 
 ## Checklist before launch
 
-- [ ] GitHub repository set to private, if you do not want the code to be public
 
 - [ ] Anonymous sign-ins on, Realtime public access off
 - [ ] Two-factor sign-in on the Supabase, GitHub, Cloudflare and domain accounts
 - [ ] Long, unique staff passwords
-- [ ] No `sb_secret_…` or `service_role` key in this repository or in Cloudflare variables
+- [ ] No `sb_secret_…` or `service_role` key in this repository or in its secrets
 - [ ] Country detection verified (SETUP step 7), if you use it
 - [ ] Someone is available every day to review reports, "may be under 18" first
 - [ ] A process for suspected child abuse material: who reports it, to which authority, how fast

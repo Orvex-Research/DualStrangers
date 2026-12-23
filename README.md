@@ -1,6 +1,6 @@
 # DualStrangers.cv
 
-Random video and text chat between adults, anywhere in the world. No sign-up. Static files on Cloudflare Pages, everything else in Supabase. No framework, build step or server to run.
+Random video and text chat between adults, anywhere in the world. No sign-up. Static files on GitHub Pages, everything else in Supabase. No framework, no packages, no server to run.
 
 - **To go live:** follow [docs/SETUP.md](docs/SETUP.md) in order.
 - **Security model and checklist:** [docs/SECURITY.md](docs/SECURITY.md)
@@ -8,10 +8,10 @@ Random video and text chat between adults, anywhere in the world. No sign-up. St
 
 | Path | What it is |
 |---|---|
-| `public/` | The website. Cloudflare Pages publishes this folder as it is. |
+| `public/` | The website |
+| `scripts/build.mjs`, `.github/workflows/publish.yml` | Publish the website to GitHub Pages |
 | `public/admin/` | The admin console: Dashboard, Live Center, Users, Reports, Support, Matching, Countries, Roles, Logs, Branding, Settings |
-| `functions/` | Two small Cloudflare Pages Functions: `/config.js` (settings from environment variables) and `/brand/…` (logo and icon) |
-| `.env.example` | The environment variables the site needs |
+| `.env.example` | The settings the site needs, stored as GitHub Actions secrets |
 | `supabase/migrations/` | Database: tables, server-side rules, access policies. Run in order. |
 | `supabase/functions/turn-credentials/` | Optional: short-lived TURN credentials |
 | `tests/` | Developer tests. Not published and not needed to run the site. |

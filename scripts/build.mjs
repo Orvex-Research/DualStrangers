@@ -1,0 +1,44 @@
+// Prepares the folder that GitHub Pages publishes. Needs only Node, no packages.
+//   node scripts/build.mjs [output folder]
+// 1. copies public/   2. writes /config.js from environment variables
+// 3. narrows the Content-Security-Policy to this Supabase project
+// 4. fetches the logo and icon uploaded under Admin → Branding
+import { cp, mkdir, readdir, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// The browser needs the URL and the publishable key: they are public by design.
+// A secret key is refused, because publishing it would open the whole database.
+export function makeConfig(env) {
+  const url = (env.SUPABASE_URL ?? '').trim().replace(/\/+$/, ''), key = (env.SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+  if (isSecret(key)) throw new Error('SUPABASE_PUBLISHABLE_KEY holds a SECRET key. Nothing was published. Use the publishable key, and revoke the secret one in Supabase.');
+  if (!url || !key) return { url: 'https://not-configured.invalid', key: 'none', problem: 'SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are not set. See docs/SETUP.md, step 5.' };
+  if (!/^https?:\/\/[^/\s]+$/.test(url)) throw new Error('SUPABASE_URL must look like https://your-project.supabase.co');
+  return { url, key, turnstileSiteKey: (env.TURNSTILE_SITE_KEY ?? '').trim() };
+}
+function isSecret(key) {
+  if (key.startsWith('sb_secret_')) return true;
+  try { return JSON.parse(Buffer.from(key.split('.')[1], 'base64url')).role === 'service_role'; } catch { return false; }
+}
+
+export async function build(env, out) {
+  const root = fileURLToPath(new URL('..', import.meta.url)), config = makeConfig(env);
+  await rm(out, { recursive: true, force: true }); await cp(join(root, 'public'), out, { recursive: true });
+  await writeFile(join(out, 'config.js'), `export default ${JSON.stringify(config)};\n`);
+  if (!config.problem) for (const f of await readdir(out, { recursive: true })) if (f.endsWith('.html')) {
+    const p = join(out, f); await writeFile(p, (await readFile(p, 'utf8')).replaceAll('https://*.supabase.co', config.url).replaceAll('wss://*.supabase.co', config.url.replace(/^http/, 'ws')));
+  }
+  await mkdir(join(out, 'brand'));
+  for (const name of ['icon', 'logo', 'share']) {
+    const file = join(out, 'brand', name + '.png'); await copyFile(join(out, 'assets/img', name + '.png'), file);
+    if (config.problem) continue;
+    try { const r = await fetch(`${config.url}/storage/v1/object/public/branding/${name}.png?t=${Date.now()}`, { signal: AbortSignal.timeout(10000) }); if (r.ok) await writeFile(file, Buffer.from(await r.arrayBuffer())); }
+    catch { console.warn(`Could not check for an uploaded ${name}. Using the built-in one.`); }
+  }
+  return config;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { problem } = await build(process.env, process.argv[2] ?? 'dist');
+  console.log(problem ? `::warning::${problem} The pages were published, but nobody can chat yet.` : 'Site prepared.');
+}

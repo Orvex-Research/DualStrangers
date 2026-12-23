@@ -102,9 +102,11 @@ test('admin: locked out without a role, every page works, support with consent a
   await a.fill('#password', 'correct-horse-9'); await a.getByRole('button', { name: 'Sign in' }).click(); await a.waitForURL(/admin\/users/); await a.getByRole('button', { name: 'Gil' }).waitFor();
   for (const u of ['', 'matching/', 'countries/', 'reports/', 'roles/', 'logs/', 'settings/', 'support/', 'users/', 'branding/', 'live/']) { await a.goto(BASE + '/admin/' + u); await a.locator('main .panel').first().waitFor(); await a.waitForTimeout(400); assert.equal(await a.locator('.fresh', { hasText: 'failed' }).count(), 0, u); await shot(a, 'admin_' + u.replace('/', '')); }
   await a.goto(BASE + '/admin/branding/'); const red = Buffer.from(await a.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 600, 600); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
-  const was = (await (await fetch(BASE + '/brand/icon')).arrayBuffer()).byteLength; await a.setInputFiles('#file-icon', { name: 'i.png', mimeType: 'image/png', buffer: red }); await a.locator('.toast', { hasText: 'App icon changed' }).waitFor();
-  assert.notEqual((await (await fetch(BASE + '/brand/icon?v=2')).arrayBuffer()).byteLength, was, 'visitors get the new icon');
-  await a.getByRole('button', { name: 'Restore original' }).first().click(); await a.locator('.toast', { hasText: 'Original restored' }).waitFor(); assert.equal((await (await fetch(BASE + '/brand/icon?v=3')).arrayBuffer()).byteLength, was); await a.goto(BASE + '/admin/live/');
+  await a.setInputFiles('#file-icon', { name: 'i.png', mimeType: 'image/png', buffer: red }); await a.locator('.toast', { hasText: 'App icon changed' }).waitFor();
+  const v = await person(); await v.goto(BASE + '/'); await v.waitForFunction(() => document.querySelector('link[rel=icon]').href.includes('/branding/icon.png?v='));
+  const { build } = await import('../scripts/build.mjs'), { mkdtemp, stat } = await import('node:fs/promises'), dir = await mkdtemp('/tmp/ds-'); await build({ SUPABASE_URL: URL_, SUPABASE_PUBLISHABLE_KEY: KEY }, dir + '/x');
+  assert.notEqual((await stat(dir + '/x/brand/icon.png')).size, (await stat(dir + '/x/assets/img/icon.png')).size, 'the next publish includes the new icon');
+  await a.getByRole('button', { name: 'Restore original' }).first().click(); await a.locator('.toast', { hasText: 'Original restored' }).waitFor(); await v.reload(); await v.locator('.online', { hasText: 'online' }).waitFor(); assert.match(await v.evaluate(() => document.querySelector('link[rel=icon]').href), /\/brand\/icon\.png$/); await v.context().close(); await a.goto(BASE + '/admin/live/');
   await a.locator('tr', { hasText: 'Gil' }).getByRole('button', { name: 'Invite to support' }).click(); await a.fill('#i-message', 'Hi, this is Olive.'); await a.getByRole('button', { name: 'Send invitation' }).click();
   await g.locator('.official', { hasText: 'Olive' }).waitFor(); assert.equal(await g.evaluate(() => document.body.dataset.phase), 'searching', 'the visitor is not interrupted'); await shot(g, 'invite');
   await g.getByRole('button', { name: 'End', exact: true }).click(); await phase(g, 'idle'); await g.getByRole('button', { name: 'Accept' }).click(); await g.locator('.staff', { hasText: 'DualStrangers staff' }).waitFor();
@@ -128,10 +130,10 @@ test('blocked country sees only a notice', async () => {
 });
 
 test('configuration: secrets are refused, a missing setup is explained', async () => {
-  const { onRequestGet } = await import('../functions/config.js.js'), get = async env => (await onRequestGet({ env })).text();
+  const { makeConfig } = await import('../scripts/build.mjs');
   const jwt = role => 'x.' + btoa(JSON.stringify({ role })) + '.y';
-  for (const key of ['sb_secret_abc', jwt('service_role')]) { const t = await get({ SUPABASE_URL: 'https://a.supabase.co', SUPABASE_PUBLISHABLE_KEY: key }); assert.ok(t.includes('problem') && !t.includes(key)); }
-  assert.ok(!(await get({ SUPABASE_URL: 'https://a.supabase.co', SUPABASE_PUBLISHABLE_KEY: jwt('anon') })).includes('problem')); assert.ok((await get({})).includes('problem'));
+  for (const key of ['sb_secret_abc', jwt('service_role')]) assert.throws(() => makeConfig({ SUPABASE_URL: 'https://a.supabase.co', SUPABASE_PUBLISHABLE_KEY: key }), /SECRET/);
+  assert.equal(makeConfig({ SUPABASE_URL: 'https://a.supabase.co', SUPABASE_PUBLISHABLE_KEY: jwt('anon') }).problem, undefined); assert.ok(makeConfig({}).problem);
 });
 
 test('search engines: unique titles, canonical links, valid structured data, no blocked pages', async () => {
@@ -141,7 +143,7 @@ test('search engines: unique titles, canonical links, valid structured data, no 
     assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 165, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 7); assert.match((await fetch(BASE + '/brand/share')).headers.get('content-type'), /png/);
+  assert.equal(seen.size, 7); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
 });
 
 test('CAPTCHA: with a site key, guests and staff both send a token (Turnstile itself is simulated)', async () => {

@@ -1,6 +1,6 @@
 // Header, footer, notifications, support invitations and the profile form.
 import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num, AppError } from './lib.js';
-import { state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
+import { sb, state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
 
 export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
 
@@ -11,6 +11,9 @@ export function avatar(p, cls = '') {
 
 // Every public page starts here. identity: true also signs the guest in.
 export async function page({ identity = false, footer = true, render } = {}) {
+  // Browsers allow the camera only over HTTPS.
+  if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return location.replace('https:' + location.href.slice(5));
+  if (window.top !== window.self) return document.body.replaceChildren(); // not inside other sites' frames
   const here = location.pathname, bell = h('button.ghost.square.bell', { type: 'button', 'aria-label': 'Notifications', hidden: true, onclick: act(showNotifications) }, icon('bell'), h('span.badge', { hidden: true }));
   const me = h('a.me', { href: '/profile/', 'aria-label': 'Your profile' }, avatar(null)), online = h('span.online', { hidden: true });
   // The header and footer are plain HTML in every page, so they work before scripts load.
@@ -31,6 +34,8 @@ export async function page({ identity = false, footer = true, render } = {}) {
   try {
     const b = await boot();
     if (b.blocked) throw new AppError('COUNTRY_BLOCKED');
+    // A picture changed since the last publish is shown straight away.
+    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon]'), 'href']]) if (b.brand?.[k]) el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`;
     if (b.online != null) { online.hidden = false; online.textContent = `${num(b.online)} online`; }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter();

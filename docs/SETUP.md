@@ -42,30 +42,33 @@ It works once. After an Owner exists it refuses, and the website cannot call it.
 | Moderator | Users, suspensions, bans, reports, support, Live Center |
 | Support Admin | Live Center, user profiles, support. Can never be given settings, bans or reports |
 
-## 5. Publish on Cloudflare Pages
+## 5. Publish on GitHub Pages
 
-1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git**. Choose `Orvex-Research/DualStrangers`.
-2. Production branch: `main`. Framework preset: **None**. Build command: **leave empty**. Build output directory: **`public`**.
-3. Under **Environment variables**, add:
+The website is in the `public` folder. The workflow `.github/workflows/publish.yml` prepares and publishes it.
 
-   | Name | Value |
+1. **Settings → Secrets and variables → Actions → New repository secret.** Add two:
+
+   | Name | Secret |
    |---|---|
    | `SUPABASE_URL` | Your project URL, from Supabase → Project Settings → API |
    | `SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (starts with `sb_publishable_`) |
 
-   Never enter an `sb_secret_` or `service_role` key. The site refuses to publish one.
-4. **Save and Deploy.** Every later push to `main` deploys by itself. After changing a variable later, press **Retry deployment**.
+   Never enter an `sb_secret_` or `service_role` key. The workflow refuses to publish one.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions.** With "Deploy from a branch", GitHub shows the README instead of the website.
+3. **Actions → Publish website → Run workflow.** After about a minute it turns green and the site is live.
 
-GitHub Pages cannot run this site: it has no environment variables and cannot serve `/config.js` or `/brand/`. If GitHub Pages is on (repository → Settings → Pages), turn it off, or it competes for the domain.
+Every later push to `main` publishes by itself. After changing a secret, run the workflow again. It also runs once a day. GitHub pauses that daily run after 60 days without changes to the repository; press **Enable workflow** if it does.
 
-Do not set the output directory to `/`: that would publish the SQL and test files too.
+A private repository needs a paid GitHub plan for Pages.
 
-## 6. Connect DualStrangers.cv
+## 6. Domain
 
-1. In Cloudflare choose **Add a domain** and enter `dualstrangers.cv`. At the company where you bought the domain, replace the nameservers with the two Cloudflare shows you. A root domain needs this; it can take some hours.
-2. In your Pages project: **Custom domains → Set up a custom domain → `dualstrangers.cv`**. Cloudflare adds the DNS record. Repeat for `www.dualstrangers.cv` if you want it.
-3. Wait for "Active". HTTPS is automatic, and cameras work only over HTTPS.
-4. In Supabase: **Authentication → URL Configuration → Site URL: `https://dualstrangers.cv`**.
+`dualstrangers.cv` must be entered under **Settings → Pages → Custom domain**. If the domain uses Cloudflare:
+
+- **SSL/TLS → Overview:** Full.
+- **SSL/TLS → Edge Certificates → Always Use HTTPS:** on. Cameras work only over HTTPS.
+
+In Supabase: **Authentication → URL Configuration → Site URL: `https://dualstrangers.cv`**.
 
 Then open `https://dualstrangers.cv/admin/`, sign in, and try a video call between two devices on different networks.
 
@@ -89,7 +92,7 @@ Limits: a VPN shows the VPN's country. Do not block the United States if you wan
 ## 8. Bot protection (recommended before you advertise)
 
 1. Cloudflare → **Turnstile → Add widget** for `dualstrangers.cv`. Copy the site key and secret key.
-2. In Cloudflare Pages, add the **site key** as the variable `TURNSTILE_SITE_KEY` and redeploy.
+2. On GitHub, add the **site key** as the secret `TURNSTILE_SITE_KEY` and run the workflow again.
 3. Supabase → **Authentication → Attack Protection → Enable CAPTCHA protection → Turnstile**, and paste the **secret key** there.
 
 The same check then protects staff sign-in. Right after step 3, try both a guest chat and `/admin/login/`. If either fails, turn the protection off in Supabase again: both work without it.
@@ -125,13 +128,13 @@ With TURN working you can also switch on **Relay-only calls**, which hides peopl
 
 ## 11. Logo and icons
 
-**Admin → Branding.** Replace the app icon (browser tab, home screen, Google), the header logo and the picture shown when a link is shared. Each has **Restore original**.
+**Admin → Branding.** Replace the app icon (browser tab, home screen, Google), the header logo and the picture shown when a link is shared. Each has **Restore original**. Visitors see a change at once. Link previews and Google use the copy published once a day.
 
 ## 12. Google
 
 The pages have their own titles, descriptions, canonical addresses, structured data, a sitemap and text that Google can read. Google still has to be told:
 
-1. Open [Google Search Console](https://search.google.com/search-console), add a **Domain** property for `dualstrangers.cv`, and add the TXT record it shows under Cloudflare → DNS.
+1. Open [Google Search Console](https://search.google.com/search-console), add a **Domain** property for `dualstrangers.cv`, and add the TXT record it shows to the domain's DNS.
 2. **Sitemaps → `sitemap.xml` → Submit.**
 3. **URL Inspection:** enter `https://dualstrangers.cv/`, then `/video/` and `/text/`, and press **Request indexing** for each.
 
@@ -141,7 +144,7 @@ Indexing usually takes days to weeks. **Nobody can guarantee the first page.** "
 
 | Service | Free plan | Paid |
 |---|---|---|
-| Cloudflare Pages | Pages and files are free. Functions (settings and logo) include 100,000 requests a day | |
+| GitHub Pages | Free for a public repository. GitHub sets a soft limit of 100 GB of traffic a month, and its terms do not allow it as free hosting for an online business | GitHub Pro for a private repository |
 | Supabase | 200 people connected at once, 50,000 monthly users, 500 MB database, 2 million Realtime messages a month. Paused after a week without activity. | Pro from $25 a month: 500 connections included, then $10 per 1,000 |
 | TURN | | $0.05 per GB (Cloudflare) |
 
