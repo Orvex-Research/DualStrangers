@@ -1,0 +1,14 @@
+{
+  "name": "dualstrangers-tests",
+  "private": true,
+  "type": "module",
+  "description": "Developer-only. The website itself needs no npm install and no build.",
+  "scripts": {
+    "backend": "node --test backend.test.mjs",
+    "browser": "node --test browser.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "playwright": "*"
+  }
+}

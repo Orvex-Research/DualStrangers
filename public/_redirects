@@ -1,0 +1,3 @@
+/admin/dashboard/* /admin/ 301
+/chat /video/ 301
+/contact /support/ 301

@@ -1,0 +1,388 @@
+import { test, before, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { sql, client, guest, account, login, rpc, fails, reset, uuid, sleep } from './helpers.mjs';
+
+let ownerAccount, owner;
+const clean = () => sql(`delete from public.video_queue; delete from public.active_session_members; delete from private.rate_limits; update public.video_sessions set status='ended', ended_at=coalesce(ended_at, now()) where status<>'ended'`);
+
+before(async () => {
+  reset();
+  ownerAccount = await account('owner@example.test');
+  sql(`select private.create_first_owner('owner@example.test', 'Olive')`);
+  owner = await login(ownerAccount);
+});
+beforeEach(clean);
+
+const pair = async (a = {}, b = {}, mode = 'video') => {
+  const [x, y] = [await guest({ name: 'Ann', gender: 'female', ...a }), await guest({ name: 'Bob', ...b })];
+  assert.equal((await x.search('any', mode)).state, 'searching');
+  const m = await y.search('any', mode);
+  assert.equal(m.state, 'matched');
+  return { x, y, session: m.session, conv: m.session.conversation_id };
+};
+
+test('guest: profile is created once, validated, and private', async () => {
+  const a = await guest({ onboard: false }), b = await guest();
+  await fails(a.search(), 'PROFILE_INCOMPLETE');
+  const up = o => rpc(a, 'update_profile', { p_name: 'Zed', p_gender: 'male', p_age: 30, p_bio: '', p_adult: true, ...o });
+  await fails(up({ p_name: 'x' }), 'INVALID_NAME');
+  await fails(up({ p_name: 'DualStrangers Team' }), 'RESERVED_NAME');
+  await fails(up({ p_name: 'A\u200Bdmin' }), 'RESERVED_NAME');
+  await fails(up({ p_bio: 'see https://x.test' }), 'NO_LINKS');
+  await fails(up({ p_gender: 'robot' }), 'INVALID_GENDER');
+  await fails(up({ p_age: null }), 'INVALID_AGE');
+  await fails(up({ p_adult: false }), 'ADULT_REQUIRED');
+  assert.equal((await up({ p_name: '  <b>Zed</b> ' })).profile.display_name, '<b>Zed</b>'); // stored as text, rendered as text
+  await fails(up({ p_gender: 'female' }), 'GENDER_COOLDOWN');
+  const { data } = await a.from('profiles').select('id');
+  assert.deepEqual(data, [{ id: a.uid }]);
+  for (const t of ['user_presence', 'active_session_members']) assert.deepEqual((await b.from(t).select('*')).data, []);
+});
+
+test('guest: declaring an age under 18 suspends the account', async () => {
+  const a = await guest({ onboard: false });
+  assert.equal((await rpc(a, 'update_profile', { p_name: 'Kid', p_gender: 'male', p_age: 16, p_bio: '', p_adult: true })).underage, true);
+  await fails(rpc(a, 'update_profile', { p_name: 'Kid', p_gender: 'male', p_age: 20, p_bio: '', p_adult: true }), 'ACCOUNT_SUSPENDED');
+});
+
+test('tables refuse every direct write', async () => {
+  const a = await guest(), b = await guest();
+  const tries = [
+    a.from('profiles').update({ status: 'active', display_name: 'Hacked' }).eq('id', b.uid),
+    a.from('profiles').update({ display_name: 'Self' }).eq('id', a.uid),
+    a.from('messages').insert({ conversation_id: uuid(), sender_id: a.uid, body: 'x' }),
+    a.from('admin_roles').insert({ user_id: a.uid, role: 'owner', display_name: 'me' }),
+    a.from('platform_settings').update({ value: true }).eq('key', 'maintenance_mode'),
+    a.from('gender_options').delete().eq('code', 'male'),
+    a.from('video_queue').insert({ user_id: a.uid, mode: 'video', gender: 'male', seeking: 'any', client_id: uuid() }),
+  ];
+  for (const t of tries) assert.equal((await t).error?.code, '42501');
+});
+
+test('guests see no staff data and cannot call staff functions', async () => {
+  const a = await guest();
+  for (const t of ['admin_audit_logs', 'admin_roles', 'admin_role_permissions', 'reports', 'country_blocks', 'country_block_attempts'])
+    assert.deepEqual((await a.from(t).select('*')).data, [], t);
+  assert.ok((await a.from('platform_settings').select('key')).data.every(r => !['ice_servers', 'auto_suspend_reports'].includes(r.key)));
+  assert.equal(await rpc(a, 'admin_me'), null);
+  const calls = { admin_stats: {}, admin_live: {}, admin_users: { p_search: '', p_filter: null, p_gender: null, p_offset: 0 }, admin_user: { p_user: a.uid },
+    admin_set_user_status: { p_user: a.uid, p_status: 'banned', p_reason: 'xxxx' }, admin_reset_profile: { p_user: a.uid }, admin_end_session: { p_session: uuid(), p_reason: 'xxxx' },
+    admin_reports: { p_status: null, p_offset: 0 }, admin_report_update: { p_id: 1, p_status: 'open', p_note: '' }, admin_save_gender: { p_code: 'zz', p_label: 'Z', p_enabled: true, p_queue: true, p_seek: true, p_sort: 1 },
+    admin_delete_gender: { p_code: 'other' }, admin_set_setting: { p_key: 'maintenance_mode', p_value: true }, admin_countries: {}, admin_set_country: { p_code: 'US', p_blocked: true },
+    admin_support_inbox: {}, admin_support_accept: { p_request: uuid() }, admin_support_invite: { p_user: a.uid, p_subject: 'abc', p_message: 'x' }, admin_support_withdraw: { p_request: uuid() }, admin_support_join: { p_conv: uuid() },
+    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 } };
+  for (const [f, args] of Object.entries(calls)) await fails(rpc(a, f, args), 'FORBIDDEN');
+  const anon = client();
+  for (const [f, args] of Object.entries({ ...calls, enter: {}, admin_me: {}, start_search: { p_mode: 'video', p_seeking: 'any', p_client: uuid() } })) await fails(rpc(anon, f, args), /permission denied/);
+  assert.equal((await rpc(anon, 'bootstrap')).blocked, false);
+  assert.ok((await a.schema('private').rpc('create_first_owner', { p_email: 'x' })).error);
+});
+
+test('matching: preferences on both sides', async () => {
+  const man = await guest({ gender: 'male' }), man2 = await guest({ gender: 'male' }), woman = await guest({ gender: 'female' });
+  assert.equal((await man.search('female')).state, 'searching');
+  assert.equal((await man2.search('any')).state, 'searching');       // man wants a woman
+  assert.equal((await woman.search('female')).state, 'searching');   // woman wants a woman
+  const m = await woman.search('male');
+  assert.equal(m.state, 'matched');
+  assert.equal(m.session.peer.gender, 'Male');
+  assert.deepEqual(Object.keys(m.session.peer).sort(), ['age', 'avatar_path', 'bio', 'display_name', 'gender', 'id', 'online']);
+});
+
+test('matching: video and text queues are separate; the other tab is told it was replaced', async () => {
+  const a = await guest(), b = await guest();
+  await a.search('any', 'video');
+  assert.equal((await b.search('any', 'text')).state, 'searching');
+  assert.equal((await rpc(a, 'poll_search', { p_client: uuid() })).state, 'replaced');
+});
+
+test('matching: 24 simultaneous searches never double-book anyone', async () => {
+  const people = await Promise.all(Array.from({ length: 24 }, (_, i) => guest({ name: `P${i} x`, gender: i % 2 ? 'male' : 'female' })));
+  await Promise.all(people.map(p => p.search()));
+  const states = await Promise.all(people.map(p => p.poll()));
+  assert.ok(states.every(s => s.state === 'matched'), JSON.stringify(states.map(s => s.state)));
+  const count = {};
+  for (const s of states) count[s.session.id] = (count[s.session.id] ?? 0) + 1;
+  assert.equal(Object.keys(count).length, 12);
+  assert.ok(Object.values(count).every(n => n === 2));
+});
+
+test('matching: skipped pairs stay apart for the cooldown, then can meet again', async () => {
+  const { x, y, session } = await pair();
+  await rpc(x, 'leave_session', { p_session: session.id, p_reason: 'skip' });
+  await x.search(); assert.equal((await y.search()).state, 'searching');
+  sql(`update public.video_sessions set ended_at = now() - interval '31 minutes' where id = '${session.id}'`);
+  assert.equal((await y.poll()).state, 'matched');
+});
+
+test('matching: blocked people never meet', async () => {
+  const { x, y, conv } = await pair();
+  await rpc(x, 'block_peer', { p_conversation: conv });
+  sql(`update public.video_sessions set ended_at = now() - interval '9 days', end_reason='end'`);
+  await x.search(); assert.equal((await y.search()).state, 'searching');
+  assert.equal((await rpc(x, 'list_blocks')).length, 1);
+  await rpc(x, 'unblock', { p_user: y.uid });
+  assert.equal((await y.poll()).state, 'matched');
+});
+
+test('matching: staff switches for gender, "any" and modes', async () => {
+  const man = await guest(), woman = await guest({ gender: 'female' });
+  const g = (code, q, s) => rpc(owner, 'admin_save_gender', { p_code: code, p_label: code[0].toUpperCase() + code.slice(1), p_enabled: true, p_queue: q, p_seek: s, p_sort: 1 });
+  await woman.search('any');
+  await g('male', false, true);  await fails(man.search(), 'GENDER_PAUSED');
+  await g('male', true, true);   await g('female', false, false);
+  await fails(man.search('female'), 'SEEK_DISABLED');
+  assert.equal((await man.search('any')).state, 'searching');
+  assert.equal((await woman.poll()).state, 'paused');
+  await g('female', true, true);
+  await rpc(owner, 'admin_set_setting', { p_key: 'any_matching_enabled', p_value: false });
+  await fails(man.search('any'), 'SEEK_DISABLED');
+  await rpc(owner, 'admin_set_setting', { p_key: 'any_matching_enabled', p_value: true });
+  await rpc(owner, 'admin_set_setting', { p_key: 'video_enabled', p_value: false });
+  await fails(man.search(), 'MODE_DISABLED');
+  await rpc(owner, 'admin_set_setting', { p_key: 'video_enabled', p_value: true });
+  await fails(rpc(owner, 'admin_set_setting', { p_key: 'skip_cooldown_minutes', p_value: -1 }), 'INVALID_SETTING');
+  await fails(rpc(owner, 'admin_set_setting', { p_key: 'video_enabled', p_value: 'yes' }), 'INVALID_SETTING');
+  await fails(rpc(owner, 'admin_set_setting', { p_key: 'ice_servers', p_value: [{ urls: 'https://x' }] }), 'INVALID_SETTING');
+  await rpc(owner, 'admin_set_setting', { p_key: 'ice_servers', p_value: [{ urls: 'stun:stun.cloudflare.com:3478' }] });
+});
+
+test('matching: balance prefers a different gender and long waits', async () => {
+  await rpc(owner, 'admin_set_setting', { p_key: 'prefer_opposite_gender', p_value: true });
+  for (let i = 0; i < 4; i++) {
+    clean();
+    const people = [await guest(), await guest(), await guest(), await guest({ gender: 'female' })], me = await guest();
+    // Inserted together so that they are all still waiting when "me" arrives.
+    for (const p of people) sql(`insert into public.video_queue (user_id, mode, gender, seeking, client_id) values ('${p.uid}','video',(select gender from public.profiles where id='${p.uid}'),'any',gen_random_uuid())`);
+    assert.equal((await me.search('any')).session.peer.gender, 'Female');
+  }
+  await rpc(owner, 'admin_set_setting', { p_key: 'prefer_opposite_gender', p_value: false });
+  clean();
+  const early = await guest({ name: 'Early' }), late = await Promise.all([guest(), guest(), guest(), guest()]), me = await guest();
+  for (const p of [early, ...late]) sql(`insert into public.video_queue (user_id, mode, gender, seeking, client_id, joined_at) values ('${p.uid}','video','male','any',gen_random_uuid(), now() - interval '${p === early ? 40 : 1} seconds')`);
+  assert.equal((await me.search()).session.peer.display_name, 'Early');
+});
+
+test('sessions: gender is locked, dead sessions are swept, outsiders have no power', async () => {
+  const { x, y, session } = await pair(); const z = await guest();
+  sql(`update public.profiles set gender_changed_at = now() - interval '9 days' where id = '${x.uid}'`);
+  await fails(rpc(x, 'update_profile', { p_name: 'Ann', p_gender: 'male', p_age: 25, p_bio: '' }), 'IN_SESSION');
+  await rpc(z, 'leave_session', { p_session: session.id, p_reason: 'end' });
+  assert.equal((await rpc(z, 'session_ping', { p_session: session.id, p_connected: true })).active, false);
+  assert.equal((await rpc(x, 'session_ping', { p_session: session.id, p_connected: true })).active, true);
+  assert.equal(sql(`select status from public.video_sessions where id='${session.id}'`), 'connected');
+  sql(`update public.active_session_members set last_ping_at = now() - interval '2 minutes' where user_id='${y.uid}'; update public.video_sessions set created_at = now() - interval '3 minutes' where id='${session.id}'; select private.housekeeping()`);
+  assert.equal(sql(`select status||end_reason from public.video_sessions where id='${session.id}'`), 'endedtimeout');
+  assert.equal((await rpc(x, 'session_ping', { p_session: session.id, p_connected: true })).active, false);
+});
+
+test('chat: members only, staff excluded, closes with the session unless both keep it', async () => {
+  const { x, y, session, conv } = await pair({}, {}, 'text'); const z = await guest();
+  const say = (c, b) => rpc(c, 'send_message', { p_conversation: conv, p_body: b });
+  await say(x, '<img src=x onerror=alert(1)>'); await say(y, 'hello');
+  await fails(say(z, 'intruder'), 'NOT_FOUND'); await fails(say(x, '   '), 'INVALID_MESSAGE'); await fails(say(x, 'a'.repeat(1001)), 'INVALID_MESSAGE');
+  assert.equal((await y.from('messages').select('*')).data.length, 2);
+  assert.equal((await z.from('messages').select('*')).data.length, 0);
+  assert.equal((await owner.from('messages').select('*')).data.length, 0, 'even the owner cannot read private chat');
+  assert.equal((await owner.from('conversations').select('*')).data.length, 0);
+  const list = await rpc(y, 'list_conversations');
+  assert.equal(list[0].unread, 1); await rpc(y, 'mark_read', { p_conversation: conv });
+  assert.equal((await rpc(y, 'list_conversations'))[0].unread, 0);
+  await rpc(x, 'keep_chat', { p_conversation: conv });
+  await rpc(x, 'leave_session', { p_session: session.id, p_reason: 'end' });
+  await fails(say(y, 'closed?'), 'CHAT_CLOSED');
+  assert.equal((await rpc(y, 'keep_chat', { p_conversation: conv })).saved, true);
+  await say(y, 'reopened');
+  await rpc(x, 'delete_conversation', { p_conversation: conv });
+  assert.equal((await x.from('messages').select('*')).data.length, 0);
+  assert.equal((await y.from('messages').select('*')).data.length, 3);
+  assert.equal((await rpc(x, 'list_conversations')).length, 0);
+  await rpc(y, 'delete_conversation', { p_conversation: conv });
+  assert.equal(sql(`select count(*) from public.messages where conversation_id='${conv}'`), '0');
+});
+
+test('chat: message rate limit', async () => {
+  const { x, conv } = await pair();
+  for (let i = 0; i < 12; i++) await rpc(x, 'send_message', { p_conversation: conv, p_body: 'hi ' + i });
+  await fails(rpc(x, 'send_message', { p_conversation: conv, p_body: 'spam' }), 'RATE_LIMITED');
+});
+
+test('reports: chat is attached only on request; repeated reports suspend', async () => {
+  const { x, y, conv } = await pair();
+  await rpc(y, 'send_message', { p_conversation: conv, p_body: 'rude' });
+  await rpc(x, 'report_peer', { p_conversation: conv, p_category: 'harassment', p_details: 'no chat', p_attach_chat: false, p_block: false });
+  await rpc(x, 'report_peer', { p_conversation: conv, p_category: 'underage', p_details: '', p_attach_chat: true, p_block: true });
+  let r = await rpc(owner, 'admin_reports', { p_status: 'active', p_offset: 0 });
+  assert.equal(r[0].category, 'underage'); assert.equal(r[0].evidence[0].body, 'rude'); assert.equal(r[1].evidence, null);
+  assert.equal((await y.poll()).state, 'idle', 'blocking ended the session');
+  await rpc(owner, 'admin_report_update', { p_id: r[0].id, p_status: 'resolved', p_note: 'done' });
+  await rpc(owner, 'admin_set_setting', { p_key: 'auto_suspend_reports', p_value: 2 });
+  const z = await guest(); await y.search(); const m = await z.search(); assert.equal(m.state, 'matched');
+  await rpc(z, 'report_peer', { p_conversation: m.session.conversation_id, p_category: 'other', p_details: '', p_attach_chat: false, p_block: false });
+  await fails(y.search(), 'ACCOUNT_SUSPENDED');
+  sql(`update public.profiles set suspended_until = now() - interval '1 second' where id='${y.uid}'`);
+  assert.equal((await y.search()).state, 'searching');
+  await fails(rpc(z, 'report_peer', { p_conversation: conv, p_category: 'other', p_details: '', p_attach_chat: true, p_block: false }), 'NOT_FOUND');
+});
+
+test('staff: ban ends the call, needs a reason, and is logged', async () => {
+  const { x, y, session } = await pair();
+  await fails(rpc(owner, 'admin_set_user_status', { p_user: y.uid, p_status: 'banned', p_reason: '' }), 'REASON_REQUIRED');
+  await rpc(owner, 'admin_set_user_status', { p_user: y.uid, p_status: 'banned', p_reason: 'Abuse' });
+  assert.equal(sql(`select end_reason from public.video_sessions where id='${session.id}'`), 'moderation');
+  await fails(y.search(), 'ACCOUNT_BANNED');
+  assert.equal((await rpc(y, 'enter')).profile.status, 'banned');
+  await rpc(y, 'support_ask', { p_subject: 'Appeal', p_message: 'Please' });
+  await rpc(owner, 'admin_set_user_status', { p_user: y.uid, p_status: 'active', p_reason: '' });
+  assert.equal((await y.search()).state, 'searching');
+  const logs = (await rpc(owner, 'admin_logs', { p_offset: 0 })).map(l => l.action);
+  assert.ok(logs.includes('user.ban') && logs.includes('user.unban'));
+  const found = await rpc(owner, 'admin_users', { p_search: y.uid.slice(0, 12), p_filter: null, p_gender: null, p_offset: 0 });
+  assert.equal(found[0].id, y.uid);
+  assert.equal((await rpc(owner, 'admin_users', { p_search: '%', p_filter: null, p_gender: null, p_offset: 0 })).length, 0);
+  assert.equal((await rpc(owner, 'admin_user', { p_user: x.uid })).profile.id, x.uid);
+});
+
+test('staff: numbers match the database', async () => {
+  await pair(); const w = await guest({ gender: 'other' }); await w.search('other');
+  const s = await rpc(owner, 'admin_stats'), l = await rpc(owner, 'admin_live');
+  assert.equal(s.guests, +sql('select count(*) from public.profiles')); assert.equal(s.video_live, 1); assert.equal(s.waiting, 1);
+  assert.equal(s.genders.find(g => g.code === 'other').waiting, 1); assert.equal(s.days.length, 14);
+  assert.equal(l.sessions.length, 1); assert.equal(l.queue[0].id, w.uid); assert.equal(l.online.length, Math.min(300, s.online));
+});
+
+test('roles: limits hold', async () => {
+  const mk = async (n, role) => { const a = await account(`${n}@example.test`); await rpc(owner, 'admin_assign_role', { p_email: a.email, p_role: role, p_name: n }); return login(a); };
+  const sup = await mk('super', 'super_admin'), mod = await mk('moddy', 'moderator'), agent = await mk('agent', 'support'), g = await guest();
+  await account('plain@example.test'); await account('plain2@example.test');
+  await fails(rpc(sup, 'admin_assign_role', { p_email: 'plain@example.test', p_role: 'super_admin', p_name: 'nope' }), 'FORBIDDEN');
+  await fails(rpc(sup, 'admin_assign_role', { p_email: 'owner@example.test', p_role: 'support', p_name: 'nope' }), 'FORBIDDEN');
+  await fails(rpc(sup, 'admin_remove_role', { p_user: owner.uid }), 'FORBIDDEN');
+  await fails(rpc(sup, 'admin_set_permission', { p_role: 'support', p_permission: 'users.view', p_allowed: true }), 'FORBIDDEN');
+  await rpc(sup, 'admin_assign_role', { p_email: 'plain@example.test', p_role: 'support', p_name: 'Pat' });
+  await fails(rpc(owner, 'admin_remove_role', { p_user: owner.uid }), 'LAST_OWNER');
+  await fails(rpc(owner, 'admin_assign_role', { p_email: 'owner@example.test', p_role: 'moderator', p_name: 'Olive' }), 'LAST_OWNER');
+  await fails(rpc(owner, 'admin_set_permission', { p_role: 'support', p_permission: 'settings.manage', p_allowed: true }), /check constraint/);
+  await fails(rpc(mod, 'admin_set_setting', { p_key: 'maintenance_mode', p_value: true }), 'FORBIDDEN');
+  await fails(rpc(agent, 'admin_set_user_status', { p_user: g.uid, p_status: 'suspended', p_reason: 'nope' }), 'FORBIDDEN');
+  await fails(rpc(agent, 'admin_reports', { p_status: null, p_offset: 0 }), 'FORBIDDEN');
+  assert.equal((await agent.from('reports').select('*')).data.length, 0);
+  await rpc(mod, 'admin_set_user_status', { p_user: g.uid, p_status: 'suspended', p_reason: 'test', p_hours: 1 });
+  await rpc(owner, 'admin_set_permission', { p_role: 'moderator', p_permission: 'users.ban', p_allowed: false });
+  await fails(rpc(mod, 'admin_set_user_status', { p_user: g.uid, p_status: 'banned', p_reason: 'test' }), 'FORBIDDEN');
+  await rpc(owner, 'admin_set_permission', { p_role: 'moderator', p_permission: 'users.ban', p_allowed: true });
+  await rpc(owner, 'admin_remove_role', { p_user: mod.uid });
+  await fails(rpc(mod, 'admin_stats'), 'FORBIDDEN');
+  await fails(rpc(agent, 'enter'), 'STAFF_ACCOUNT');
+  assert.throws(() => sql(`select private.create_first_owner('plain2@example.test')`), /already exists/);
+});
+
+test('country: blocks by the header Supabase receives from Cloudflare, exempts staff', async () => {
+  const fr = await guest({ headers: { 'cf-ipcountry': 'FR' } }), de = await guest({ headers: { 'cf-ipcountry': 'DE' } });
+  await rpc(owner, 'admin_set_country', { p_code: 'fr', p_blocked: true, p_reason: 'test' });
+  assert.equal((await fr.search()).state, 'searching', 'listed but not enforced yet');
+  clean();
+  await rpc(owner, 'admin_set_setting', { p_key: 'country_blocking_enabled', p_value: true });
+  await fails(fr.search(), 'COUNTRY_BLOCKED'); await fails(rpc(fr, 'enter'), 'COUNTRY_BLOCKED');
+  assert.equal((await rpc(client({ 'cf-ipcountry': 'FR' }), 'bootstrap')).blocked, true);
+  assert.equal((await rpc(client({ 'cf-ipcountry': 'DE' }), 'bootstrap')).blocked, false);
+  assert.equal((await de.search()).state, 'searching');
+  clean();
+  const c = await rpc(owner, 'admin_countries');
+  assert.equal(c.attempts[0].country_code, 'FR'); assert.equal(c.attempts[0].attempts, 1);
+  assert.equal((await rpc(client(), 'bootstrap')).blocked, false);
+  await rpc(owner, 'admin_set_setting', { p_key: 'block_unknown_country', p_value: true });
+  assert.equal((await rpc(client(), 'bootstrap')).blocked, true);
+  await rpc(owner, 'admin_stats');
+  await rpc(owner, 'admin_set_setting', { p_key: 'block_unknown_country', p_value: false });
+  await rpc(owner, 'admin_set_country', { p_code: 'FR', p_blocked: false });
+  assert.equal((await fr.search()).state, 'searching');
+  await rpc(owner, 'admin_set_setting', { p_key: 'country_blocking_enabled', p_value: false });
+});
+
+test('support: consent comes first, staff are always announced', async () => {
+  const g = await guest({ name: 'Gina', gender: 'female' }), other = await guest();
+  await rpc(owner, 'admin_support_invite', { p_user: g.uid, p_subject: 'Hello', p_message: 'Can we help?' });
+  assert.equal((await rpc(g, 'support_state')).conversations.length, 0, 'nothing opens without the visitor');
+  const inv = (await rpc(g, 'heartbeat')).invite;
+  await fails(rpc(other, 'support_respond', { p_request: inv.id, p_accept: true }), 'NOT_FOUND');
+  await rpc(g, 'support_respond', { p_request: inv.id, p_accept: false });
+  await fails(rpc(owner, 'admin_support_invite', { p_user: g.uid, p_subject: 'Hello', p_message: 'Again' }), 'INVITE_DECLINED');
+  await rpc(g, 'support_ask', { p_subject: 'Camera', p_message: 'It is black' });
+  await fails(rpc(g, 'support_ask', { p_subject: 'Camera', p_message: 'x' }), 'SUPPORT_OPEN');
+  const box = await rpc(owner, 'admin_support_inbox');
+  const conv = await rpc(owner, 'admin_support_accept', { p_request: box.requests.find(q => q.user_id === g.uid).id });
+  const list = await rpc(g, 'support_messages_list', { p_conv: conv });
+  assert.equal(list[0].body, 'It is black'); assert.match(list[1].body, /Olive .* has joined/);
+  await rpc(owner, 'support_send', { p_conv: conv, p_body: 'Hi' });
+  await fails(rpc(other, 'support_send', { p_conv: conv, p_body: 'x' }), 'NOT_FOUND');
+  await fails(rpc(other, 'support_messages_list', { p_conv: conv }), 'NOT_FOUND');
+  assert.equal((await other.from('support_messages').select('*')).data.length, 0);
+  await fails(rpc(owner, 'support_video', { p_conv: conv, p_action: 'accept' }), 'INVALID_REQUEST');
+  await fails(rpc(g, 'support_video', { p_conv: conv, p_action: 'invite' }), 'INVALID_REQUEST');
+  await rpc(owner, 'support_video', { p_conv: conv, p_action: 'invite' });
+  await g.search(); await fails(rpc(g, 'support_video', { p_conv: conv, p_action: 'accept' }), 'IN_SESSION');
+  await rpc(g, 'stop_search', { p_client: g.tab });
+  assert.equal(await rpc(g, 'may_use_turn'), false);
+  await rpc(g, 'support_video', { p_conv: conv, p_action: 'accept' });
+  assert.equal(await rpc(g, 'may_use_turn'), true);
+  await rpc(g, 'support_close', { p_conv: conv });
+  await fails(rpc(owner, 'support_send', { p_conv: conv, p_body: 'late' }), 'CHAT_CLOSED');
+});
+
+test('realtime: matched people can signal, outsiders cannot join', async () => {
+  const { x, y, session } = await pair(); const z = await guest();
+  for (const c of [x, y, z]) await c.realtime.setAuth();
+  const join = (c, topic, got) => new Promise(res => {
+    const ch = c.channel(topic, { config: { private: true } });
+    if (got) ch.on('broadcast', { event: '*' }, m => got.push(m));
+    ch.subscribe((s, e) => { if (s === 'SUBSCRIBED') res(ch); else if (s !== 'CLOSED') { c.removeChannel(ch); res(null); } });
+  });
+  const got = [], own = [];
+  const [cx, cy, cu, ...denied] = await Promise.all([join(x, `session:${session.id}`), join(y, `session:${session.id}`, got), join(x, `user:${x.uid}`, own),
+    join(z, `session:${session.id}`), join(z, `user:${x.uid}`), join(z, 'admin:live')]);
+  assert.ok(cx && cy && cu); assert.deepEqual(denied, [null, null, null]);
+  await cx.send({ type: 'broadcast', event: 'signal', payload: { hello: 1 } });
+  await rpc(y, 'send_message', { p_conversation: session.conversation_id, p_body: 'ping' });
+  for (let i = 0; i < 40 && !(got.length && own.length); i++) await sleep(100);
+  assert.equal(got[0]?.payload.hello, 1); assert.equal(own[0]?.event, 'message'); assert.equal(own[0]?.payload.body, 'ping');
+  for (const c of [x, y, z]) await c.removeAllChannels();
+});
+
+test('storage: own folder, images only', async () => {
+  const a = await guest(), b = await guest(); const file = new Blob([new Uint8Array(200)], { type: 'image/webp' });
+  const path = `${a.uid}/${uuid()}.webp`;
+  assert.equal((await a.storage.from('avatars').upload(path, file, { contentType: 'image/webp' })).error, null);
+  assert.ok((await b.storage.from('avatars').upload(`${a.uid}/${uuid()}.webp`, file, { contentType: 'image/webp' })).error);
+  assert.ok((await a.storage.from('avatars').upload(`${a.uid}/${uuid()}.webp`, new Blob(['<script>'], { type: 'text/html' }), { contentType: 'text/html' })).error);
+  await rpc(a, 'set_avatar', { p_path: path });
+  for (let i = 0; i < 4; i++) await b.storage.from('avatars').upload(`${b.uid}/${uuid()}.webp`, file, { contentType: 'image/webp' });
+  assert.equal((await b.storage.from('avatars').upload(`${b.uid}/${uuid()}.webp`, file, { contentType: 'image/webp' })).error, null);
+  assert.ok((await b.storage.from('avatars').upload(`${b.uid}/${uuid()}.webp`, file, { contentType: 'image/webp' })).error, 'sixth photo is refused');
+  await fails(rpc(b, 'set_avatar', { p_path: path }), 'INVALID_AVATAR');
+  await fails(rpc(a, 'set_avatar', { p_path: `${a.uid}/${uuid()}.webp` }), 'INVALID_AVATAR');
+  await b.storage.from('avatars').remove([path]);
+  assert.equal(sql(`select count(*) from storage.objects where name='${path}'`), '1');
+  assert.equal(await rpc(owner, 'admin_reset_profile', { p_user: a.uid }), path);
+  assert.equal((await owner.storage.from('avatars').remove([path])).data.length, 1);
+});
+
+test('account deletion removes the person; reports survive without them', async () => {
+  const { x, y, conv } = await pair();
+  await rpc(x, 'send_message', { p_conversation: conv, p_body: 'bye' });
+  await rpc(y, 'report_peer', { p_conversation: conv, p_category: 'scam', p_details: 'keep me', p_attach_chat: true, p_block: false });
+  await rpc(x, 'delete_account');
+  assert.equal(sql(`select count(*) from auth.users where id='${x.uid}'`), '0');
+  assert.equal(sql(`select count(*) from public.messages where sender_id='${x.uid}'`), '0');
+  assert.equal(sql(`select (reported_id is null)::text || reported_name from public.reports where details='keep me'`), 'trueAnn');
+  await fails(rpc(owner, 'delete_account'), 'STAFF_ACCOUNT');
+});
+
+test('housekeeping applies retention', async () => {
+  const { x, session, conv } = await pair(); await rpc(x, 'leave_session', { p_session: session.id, p_reason: 'end' });
+  const old = await guest();
+  sql(`update public.conversations set created_at = now() - interval '31 days' where id='${conv}'; update public.user_presence set last_seen_at = now() - interval '91 days' where user_id='${old.uid}'; select private.housekeeping()`);
+  assert.equal(sql(`select count(*) from public.conversations where id='${conv}'`), '0');
+  assert.equal(sql(`select count(*) from auth.users where id='${old.uid}'`), '0');
+  assert.equal(sql(`select count(*) from auth.users where id='${x.uid}'`), '1');
+});

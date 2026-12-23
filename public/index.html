@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DualStrangers: random video chat with strangers</title>
+<meta name="description" content="Meet a random stranger by video or text. No sign-up. For adults 18 and over.">
+<meta name="theme-color" content="#07050f">
+<meta name="rating" content="adult">
+<link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/site.css">
+<script defer src="/assets/vendor/supabase-2.121.0.js"></script>
+<script type="module" src="/assets/js/home.js"></script>
+</head>
+<body>
+<main id="main">
+<section class="hero"><div>
+<h1>Meet someone you would never have met</h1>
+<p class="lead">Press Start and you are face to face with a random person somewhere in the world. If it does not click, move on to the next.</p>
+<div class="row"><a class="button primary" href="/video/">Start video chat</a><a class="button" href="/text/">Text instead</a></div>
+<small>For adults 18 and over. No sign-up and no email.</small></div><svg viewBox="0 0 640 500" role="img" aria-label="Two strangers on a video call, each in their own window">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7fb2ff"/><stop offset="1" stop-color="#1c3f9e"/></linearGradient><linearGradient id="v" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#c39bff"/><stop offset="1" stop-color="#4a1fb0"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+<clipPath id="ca"><rect x="20" y="24" width="350" height="370" rx="34"/></clipPath><clipPath id="cb"><rect x="270" y="110" width="350" height="370" rx="34"/></clipPath></defs>
+<g clip-path="url(#ca)"><rect x="20" y="24" width="350" height="370" fill="url(#b)"/><circle cx="92" cy="96" r="150" fill="#fff" opacity=".12"/>
+<path d="M20 394c6-92 62-124 132-124s126 32 132 124z" fill="#0c1f57"/><path d="M152 270c70 0 126 32 132 124h-60c0-60-30-104-72-124z" fill="#091743"/>
+<path d="M128 226h50v52c-10 16-40 16-50 0z" fill="#c98a68"/><path d="M128 240c14 16 36 16 50 0v20c-14 10-36 8-50-4z" fill="#a96d50"/><ellipse cx="153" cy="186" rx="50" ry="60" fill="#e0a27e"/><path d="M178 134c34 26 34 86-4 106 18-34 18-72 4-106z" fill="#c98a68"/>
+<path d="M98 184c-10-58 20-86 60-84 42 0 62 32 48 86-6-28-18-42-36-46-26 10-52 8-66 10-4 10-6 20-6 34z" fill="#171033"/><path d="M134 208c10 12 28 12 38 0" fill="none" stroke="#8a4d38" stroke-width="5" stroke-linecap="round"/><circle cx="134" cy="182" r="5" fill="#241447"/><circle cx="172" cy="182" r="5" fill="#241447"/></g>
+<rect x="21.500" y="25.500" width="347" height="367" rx="33" fill="none" stroke="url(#g)" stroke-width="3"/>
+<g clip-path="url(#cb)"><rect x="270" y="110" width="350" height="370" fill="url(#v)"/><circle cx="560" cy="180" r="160" fill="#fff" opacity=".12"/>
+<path d="M386 300c-20-110 20-146 66-146s88 36 68 146c-4 40 10 70 20 90H366c10-20 24-50 20-90z" fill="#2a0f4d"/><path d="M306 480c6-90 70-116 146-116s138 26 144 116z" fill="#f1e6ff"/><path d="M452 364c76 0 138 26 144 116h-66c0-60-34-100-78-116z" fill="#cdb4f5"/>
+<path d="M428 316h48v52c-10 18-38 18-48 0z" fill="#8f5636"/><path d="M428 332c14 14 34 14 48 0v18c-14 10-34 8-48-4z" fill="#70402a"/><ellipse cx="452" cy="278" rx="47" ry="58" fill="#a96a45"/><path d="M405 276c-2-60 26-78 50-78 26 0 48 22 44 76-14-16-26-30-32-46-14 22-36 38-62 48z" fill="#2a0f4d"/>
+<path d="M434 300c10 13 28 13 38 0-10 4-28 4-38 0z" fill="#fff"/><circle cx="434" cy="272" r="5" fill="#1d0b2e"/><circle cx="472" cy="272" r="5" fill="#1d0b2e"/></g>
+<rect x="271.500" y="111.500" width="347" height="367" rx="33" fill="none" stroke="url(#g)" stroke-width="3"/>
+<g><rect x="300" y="420" width="96" height="38" rx="13" fill="#0b0719" opacity=".78"/><path d="M320 433v12M330 427v24M340 431v16M350 425v28M360 431v16M370 435v8" stroke="#c9b2ff" stroke-width="4" stroke-linecap="round"/></g>
+<g><rect x="50" y="52" width="122" height="46" rx="20" fill="#2b5fd0"/><path d="M74 75h74" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/></g><g><rect x="452" y="60" width="148" height="70" rx="24" fill="#54329f" stroke="#c39bff" stroke-opacity=".5"/><path d="M476 85h98M476 106h60" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/></g></svg></section>
+<section class="band tint"><h2>How it works</h2><ol class="steps">
+<li><h3>Say who you are</h3><p>A name, your age and your gender. You can add a photo and a line about yourself, or skip them.</p></li>
+<li><h3>Choose who to meet</h3><p>Men, women or anyone. Everything else is chance: there are no profiles to browse and no countries to pick.</p></li>
+<li><h3>Talk, or press Next</h3><p>One tap brings a new person. If you both want to stay in touch, save the chat and keep writing.</p></li></ol></section>
+<section class="band"><h2>What you can rely on</h2><div class="facts">
+<div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 10l6-3v10l-6-3"/></svg><div><h3>We do not record calls</h3><p>Audio and video go straight between the two of you, encrypted. They are never stored on our servers. The other person could still record their own screen.</p></div></div>
+<div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><div><h3>Block and report in one tap</h3><p>A block is permanent until you lift it. Reports go to human moderators, and repeated reports pause an account automatically.</p></div></div>
+<div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.600-6 8-6s8 2 8 6"/></svg><div><h3>Staff always identify themselves</h3><p>Our team cannot join your calls or read your private chats. If they contact you, it is marked as official and you decide whether to accept.</p></div></div>
+<div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg><div><h3>Leave whenever you like</h3><p>Delete your account from your profile page and your profile, photo and messages go with it.</p></div></div></div></section></main>
+<noscript><p>DualStrangers needs JavaScript to connect you with people.</p></noscript>
+</body>
+</html>

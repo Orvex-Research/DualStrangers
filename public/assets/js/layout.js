@@ -1,0 +1,108 @@
+// Header, footer, notifications, support invitations and the profile form.
+import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num, AppError } from './lib.js';
+import { state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
+
+const NAV = [['/video/', 'Video', 'video'], ['/text/', 'Text', 'text'], ['/messages/', 'Messages', 'user'], ['/safety/', 'Safety', 'shield']];
+export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
+
+export function avatar(p, cls = '') {
+  const url = avatarUrl(p?.avatar_path);
+  return url ? h('img.avatar', { src: url, alt: '', class: cls, loading: 'lazy' }) : h('span.avatar', { class: cls, 'aria-hidden': 'true' }, (p?.display_name ?? '?').trim().charAt(0).toUpperCase());
+}
+
+// Every public page starts here. identity: true also signs the guest in.
+export async function page({ identity = false, footer = true, render } = {}) {
+  const here = location.pathname, badge = h('span.badge', { hidden: true }), bell = h('button.ghost.square.bell', { type: 'button', 'aria-label': 'Notifications', hidden: true, onclick: act(showNotifications) }, icon('bell'), h('span.badge', { hidden: true }));
+  const me = h('a.me', { href: '/profile/', 'aria-label': 'Your profile' }, avatar(null)), online = h('span.online', { hidden: true });
+  const links = NAV.map(([href, label, ic]) => h('a', { href, 'aria-current': here === href ? 'page' : null }, icon(ic), h('span', label), href === '/messages/' && badge));
+  document.body.prepend(h('a.skip', { href: '#main' }, 'Skip to content'),
+    h('header.top', h('a.brand', { href: '/' }, mark(), h('span', 'DualStrangers', h('small', '.cv'))), h('nav', { 'aria-label': 'Main' }, links), h('div.top-end', online, bell, me)));
+  if (footer) document.body.append(h('footer.foot', h('p', 'DualStrangers.cv is for adults aged 18 and over.'),
+    h('nav', { 'aria-label': 'Footer' }, [['/safety/', 'Safety guidelines'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/support/', 'Contact and support']].map(([a, b]) => h('a', { href: a }, b)))));
+  on('me', p => { me.replaceChildren(avatar(p)); bell.hidden = false; });
+  on('badges', b => {
+    badge.hidden = !b.messages; badge.textContent = b.messages > 99 ? '99+' : b.messages;
+    const n = b.notifications + b.support, dot = $('.badge', bell); dot.hidden = !n; dot.textContent = n;
+    if (b.invite) supportInvite(b.invite);
+    if (b.support_video && here !== '/support/') supportBanner('video', 'An official DualStrangers admin has invited you to a video support call.', [h('a.button.primary', { href: '/support/' }, 'Open support')]);
+  });
+  on('support_invite', supportInvite);
+  on('notification', n => { toast(n.title); refreshBadges(); });
+  on('message', () => refreshBadges()); on('support', () => refreshBadges());
+  on('account', a => { if (a.status !== 'active') location.reload(); });
+
+  const main = $('#main');
+  try {
+    const b = await boot();
+    if (b.blocked) throw new AppError('COUNTRY_BLOCKED');
+    if (b.online != null) { online.hidden = false; online.textContent = `${num(b.online)} online`; }
+    if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
+    if (identity || await hasSession()) await enter();
+    if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',
+      [state.me.status_reason, state.me.suspended_until && `It will be active again ${when(state.me.suspended_until)}.`].filter(Boolean).join(' '), h('a.button.primary', { href: '/support/' }, 'Contact support')));
+    await render?.(main);
+  } catch (e) {
+    const err = toError(e);
+    if (err.code === 'COUNTRY_BLOCKED') fill(main, notice('Not available in your region', 'DualStrangers cannot be used from the country you are connecting from.'));
+    else if (identity) fill(main, notice('We could not open this page', err.message, h('button.primary', { type: 'button', onclick: () => location.reload() }, 'Try again')));
+    else render?.(main);
+  }
+}
+export const notice = (title, text, ...actions) => h('section.notice', mark(), h('h1', title), h('p', text), h('div.row', actions));
+
+function supportBanner(id, text, actions) {
+  if ($(`[data-banner=${id}]`)) return;
+  const b = h('aside.official', { 'data-banner': id, role: 'alertdialog', 'aria-label': 'Official support' }, h('strong', icon('shield'), 'Official DualStrangers support'), h('p', text), h('div.row', actions));
+  document.body.append(b); return b;
+}
+function supportInvite(r) {
+  const answer = yes => act(async () => {
+    const { conversation_id } = await rpc('support_respond', { p_request: r.id, p_accept: yes }); b?.remove();
+    if (!yes) return toast('Invitation declined.');
+    const url = `/support/?c=${conversation_id}`;
+    if (document.body.dataset.busy) window.open(url, '_blank', 'noopener'); else location.href = url;
+  });
+  const b = supportBanner('invite', `An admin invites you to a text support chat about “${r.subject}”: ${r.message}`, [h('button.primary', { type: 'button', onclick: answer(true) }, 'Accept'), h('button.ghost', { type: 'button', onclick: answer(false) }, 'Decline')]);
+}
+async function showNotifications() {
+  const list = await rpc('read_notifications'); refreshBadges();
+  dialog({ title: 'Notifications', body: list.length ? h('ul.plain', list.map(n => h('li', h('a', { href: n.link ?? '#' }, h('strong', n.title), n.body && h('p', n.body), h('small', when(n.created_at)))))) : h('p', 'Nothing yet. Account and support updates will show up here.') });
+}
+
+export function profileForm({ first = false, onsaved }) {
+  const p = state.me, name = h('input#p-name', { value: first && /^Guest /.test(p.display_name) ? '' : p.display_name, maxlength: 24, required: true, autocomplete: 'nickname', placeholder: 'What should we call you?' });
+  const gender = select([['', 'Choose'], ...state.boot.genders.map(g => [g.code, g.label])], p.gender ?? '', { id: 'p-gender', required: true });
+  const age = h('input#p-age', { type: 'number', min: 1, max: 99, inputmode: 'numeric', required: true, value: p.age ?? '' });
+  const bio = h('textarea#p-bio', { maxlength: 160, rows: 2, value: p.bio });
+  const adult = h('input#p-adult', { type: 'checkbox', required: true });
+  const photo = h('div.photo'), file = h('input#p-photo', { type: 'file', accept: 'image/*', hidden: true, onchange: act(async () => { if (file.files[0]) { await uploadAvatar(file.files[0]); draw(); toast('Photo updated.'); } }) });
+  const draw = () => fill(photo, avatar(state.me, 'big'), h('div.row', h('label.button.ghost', { for: 'p-photo' }, state.me.avatar_path ? 'Change photo' : 'Add a photo'), state.me.avatar_path && h('button.ghost', { type: 'button', onclick: act(async () => { await removeAvatar(); draw(); }) }, 'Remove')), file);
+  draw();
+  return h('form.form', { onsubmit: act(async () => {
+    const r = await rpc('update_profile', { p_name: name.value, p_gender: gender.value, p_age: age.valueAsNumber || null, p_bio: bio.value, p_adult: adult.checked });
+    if (r.underage) { location.href = '/profile/'; return; }
+    setMe(r.profile); onsaved?.();
+  }) }, !first && photo,
+    field('Display name', name), h('div.two', field('Gender', gender, first && 'Used for matching.'), field('Age', age)),
+    field('Short bio', bio, 'Optional. Shown to the people you meet.'),
+    first && h('label.check', adult, h('span', 'I am 18 or older, and I agree to the ', h('a', { href: '/terms/', target: '_blank' }, 'terms'), ', ', h('a', { href: '/privacy/', target: '_blank' }, 'privacy notice'), ' and ', h('a', { href: '/safety/', target: '_blank' }, 'safety guidelines'), '.')),
+    h('button.primary', { type: 'submit' }, first ? 'Continue' : 'Save profile'));
+}
+export const ensureProfile = () => state.me.onboarded ? Promise.resolve(true) : new Promise(res => {
+  let ok = false; const d = dialog({ title: 'Before you meet someone', body: h('div', h('p', 'No email or password. Just tell people who they are talking to.'), profileForm({ first: true, onsaved: () => { ok = true; d.close(); } })) });
+  d.addEventListener('close', () => res(ok));
+});
+
+export function seekPicker(value, onchange) {
+  const s = state.boot.settings, options = [...(s.any_matching_enabled ? [['any', 'Anyone']] : []), ...state.boot.genders.filter(g => g.seek).map(g => [g.code, g.label])];
+  if (!options.some(o => o[0] === value)) { value = options[0]?.[0]; onchange(value); }
+  return h('fieldset.segments', h('legend', 'I want to meet'), options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l))));
+}
+
+const REASONS = [['underage', 'They may be under 18'], ['nudity', 'Nudity or sexual content'], ['harassment', 'Harassment or bullying'], ['hate', 'Hate or discrimination'], ['violence', 'Violence or threats'], ['scam', 'Scam or spam'], ['impersonation', 'Pretending to be someone'], ['other', 'Something else']];
+export function reportDialog(conversation, name, done) {
+  const cat = select(REASONS, 'harassment', { id: 'r-cat' }), details = h('textarea#r-details', { rows: 3, maxlength: 1000 }), attach = h('input#r-attach', { type: 'checkbox' }), block = h('input#r-block', { type: 'checkbox', checked: true });
+  dialog({ title: `Report ${name}`, body: h('div.form', field('What happened?', cat), field('Details', details, 'Optional'),
+    h('label.check', attach, h('span', 'Attach our last 100 chat messages so moderators can read them. Without this, they cannot see your chat.')), h('label.check', block, h('span', `Block ${name} so we never match again`))),
+    actions: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Send report', cls: 'danger', run: async () => { await rpc('report_peer', { p_conversation: conversation, p_category: cat.value, p_details: details.value, p_attach_chat: attach.checked, p_block: block.checked }); toast('Report sent. Thank you for telling us.'); done?.(block.checked); } }] });
+}
