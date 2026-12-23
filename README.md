@@ -13,7 +13,8 @@ Random video and text chat between adults, anywhere in the world. No sign-up. St
 | `admin/` | The admin console: Dashboard, Live Center, Users, Reports, Support, Matching, Countries, Roles, Logs, Branding, Settings |
 | `.env.example` | The settings the site needs, stored as GitHub Actions secrets |
 | `supabase/setup.sql` | The complete database in one file. Paste it into the Supabase SQL Editor. |
-| `supabase/migrations/` | The same, in three parts for developers |
+| `supabase/update-1.sql` | For a site that already runs: adds the control centre |
+| `supabase/migrations/` | The same, in parts for developers |
 | `supabase/functions/turn-credentials/` | Optional: short-lived TURN credentials |
 | `tests/` | Developer tests. Not published and not needed to run the site. |
 

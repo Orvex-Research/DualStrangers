@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Free Random Video Chat: Meet Strangers Face to Face | DualStrangers</title>
@@ -19,9 +19,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="max-image-preview:large">
 <meta name="theme-color" content="#121214">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/brand/icon.png" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="/brand/icon.png">
 <link rel="stylesheet" href="/assets/css/site.css">
+<script src="/assets/js/early.js"></script>
 <script defer src="/assets/vendor/supabase-2.121.0.js"></script>
 <script type="module" src="/assets/js/room.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does the site ask for my camera and microphone?", "acceptedAnswer": {"@type": "Answer", "text": "The other person sees and hears you through them. They turn on when you press Start and off when you press End. You can mute yourself or switch the camera off at any time."}}, {"@type": "Question", "name": "Which browsers work?", "acceptedAnswer": {"@type": "Answer", "text": "Current versions of Chrome, Safari, Edge and Firefox, on phones and computers."}}, {"@type": "Question", "name": "Why did a call not connect?", "acceptedAnswer": {"@type": "Answer", "text": "Some mobile, office and hotel networks block direct connections between devices. Press Next, or try another network."}}, {"@type": "Question", "name": "Can the other person find out where I am?", "acceptedAnswer": {"@type": "Answer", "text": "We do not show your location. A direct call does let the other device see your IP address, which can point to an approximate area. A VPN hides it."}}]}</script>

@@ -10,6 +10,8 @@ It is safe to run again. If it prints a notice that `pg_cron` is not available, 
 
 This also creates the photo storage (`avatars` bucket, 512 KB, JPEG and WebP only) and the Realtime publication. It also creates the `branding` bucket for the logo. There is nothing to set up by hand for these.
 
+**Already running an older version?** Run [`supabase/update-1.sql`](../supabase/update-1.sql) the same way instead. It adds the control centre features and keeps your data and settings.
+
 ## 2. Turn on guest access
 
 **Authentication → Sign In / Providers → Allow anonymous sign-ins: on.** Without this, no visitor can start a chat. Keep the Email provider on, because staff use it. Keep "Allow new users to sign up" on, because guests count as sign-ups. Someone who registers an email account gets no staff access from it.
@@ -122,7 +124,22 @@ With TURN working you can also switch on **Relay-only calls**, which hides peopl
 
 **Admin → Gender and matching.** Three switches per gender: *On profiles* (people can choose it), *May enter the queue* (they can be matched), *Can be searched for* (others can ask for it). Below are the "Any" switch, skip cooldown, and two optional balance rules. Balance only changes the order among eligible people. It never overrides a preference.
 
-## 11. Logo and icons
+### Country choice, photos, voice notes, bad words
+
+- **Gender and matching → Let people choose a country:** adds a country list to the start screen. Off hides it. Leave it off until there are enough people online, because it splits them into small groups.
+- **Settings → Photos and voice notes:** both are off at first. They go from device to device. Received photos are blurred until tapped, and people can save a copy on their own device.
+- **Settings → Bad words:** the list, the number of warnings and the length of the block (60 minutes). It checks text, not speech.
+
+### Control centre
+
+- **Live Center → Connect the two:** tick two people who are waiting. It respects blocks and whom each of them wants to meet.
+- **Ask to join:** enter a live chat as a third person. Both people must agree, and both see you as DualStrangers staff.
+- **Talk to someone:** sends an official invitation to a random online person, by gender and country.
+- **IP blocks:** check on that page that your own address is shown correctly before relying on it. Mobile networks share addresses, so prefer short blocks.
+
+## 11. Logo, icons and colours
+
+**Admin → Appearance** has 20 colour themes and a picker for your own colours.
 
 **Admin → Branding.** Replace the app icon (browser tab, home screen, Google), the header logo and the picture shown when a link is shared. Each has **Restore original**. Visitors see a change at once. Link previews and Google use the copy published once a day.
 

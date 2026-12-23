@@ -2,7 +2,7 @@ import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { sql, client, guest, account, login, rpc, fails, reset, uuid, sleep } from './helpers.mjs';
 
-test('supabase/setup.sql is the three migrations joined', async () => {
+test('supabase/setup.sql is the migrations joined', async () => {
   const { readFile, readdir } = await import('node:fs/promises'), dir = new URL('../supabase/migrations/', import.meta.url), parts = [];
   for (const f of (await readdir(dir)).sort()) parts.push(await readFile(new URL(f, dir), 'utf8'));
   assert.ok((await readFile(new URL('../supabase/setup.sql', import.meta.url), 'utf8')).endsWith(parts.join('')));
@@ -68,7 +68,7 @@ test('tables refuse every direct write', async () => {
 
 test('guests see no staff data and cannot call staff functions', async () => {
   const a = await guest();
-  for (const t of ['admin_audit_logs', 'admin_roles', 'admin_role_permissions', 'reports', 'country_blocks', 'country_block_attempts'])
+  for (const t of ['admin_audit_logs', 'admin_roles', 'admin_role_permissions', 'reports', 'country_blocks', 'country_block_attempts', 'ip_blocks', 'staff_joins'])
     assert.deepEqual((await a.from(t).select('*')).data, [], t);
   assert.ok((await a.from('platform_settings').select('key')).data.every(r => !['ice_servers', 'auto_suspend_reports'].includes(r.key)));
   assert.equal(await rpc(a, 'admin_me'), null);
@@ -77,7 +77,8 @@ test('guests see no staff data and cannot call staff functions', async () => {
     admin_reports: { p_status: null, p_offset: 0 }, admin_report_update: { p_id: 1, p_status: 'open', p_note: '' }, admin_save_gender: { p_code: 'zz', p_label: 'Z', p_enabled: true, p_queue: true, p_seek: true, p_sort: 1 },
     admin_delete_gender: { p_code: 'other' }, admin_set_setting: { p_key: 'maintenance_mode', p_value: true }, admin_countries: {}, admin_set_country: { p_code: 'US', p_blocked: true },
     admin_support_inbox: {}, admin_support_accept: { p_request: uuid() }, admin_support_invite: { p_user: a.uid, p_subject: 'abc', p_message: 'x' }, admin_support_withdraw: { p_request: uuid() }, admin_support_join: { p_conv: uuid() },
-    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 } };
+    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 }, admin_connect: { p_a: a.uid, p_b: a.uid }, admin_nudge: { p_user: a.uid, p_mode: 'video' }, admin_join_ask: { p_session: uuid() }, admin_join_state: { p_join: uuid() },
+    admin_invite_random: { p_gender: null, p_country: null, p_kind: 'text', p_message: 'x' }, admin_set_gender: { p_user: a.uid, p_gender: 'male', p_locked: true }, admin_ip_blocks: {}, admin_set_ip: { p_network: '1.2.3.4', p_blocked: true } };
   for (const [f, args] of Object.entries(calls)) await fails(rpc(a, f, args), 'FORBIDDEN');
   const anon = client();
   for (const [f, args] of Object.entries({ ...calls, enter: {}, admin_me: {}, start_search: { p_mode: 'video', p_seeking: 'any', p_client: uuid() } })) await fails(rpc(anon, f, args), /permission denied/);
@@ -188,7 +189,7 @@ test('chat: the database has nowhere to put chat text', () => {
   assert.equal(sql(`select count(*) from information_schema.columns where table_schema = 'public' and table_name in ('conversations', 'conversation_members') and data_type = 'text'`), '0');
 });
 
-test('live totals per country, for staff only, never per person', async () => {
+test('live totals per country, for staff only', async () => {
   sql('delete from public.user_presence');
   const br = [], jp = await guest({ headers: { 'cf-ipcountry': 'JP' } });
   for (let i = 0; i < 3; i++) br.push(await guest({ headers: { 'cf-ipcountry': 'BR' }, gender: i ? 'male' : 'female' }));
@@ -196,7 +197,7 @@ test('live totals per country, for staff only, never per person', async () => {
   const s = await rpc(owner, 'admin_stats');
   assert.deepEqual(s.live_countries, [{ country: 'BR', online: 3, video: 2, text: 0, waiting: 0 }, { country: 'JP', online: 1, video: 0, text: 0, waiting: 1 }]);
   assert.deepEqual([s.video_people, s.text_people], [2, 0]);
-  assert.ok(!JSON.stringify([await rpc(owner, 'admin_live'), await rpc(owner, 'admin_user', { p_user: jp.uid }), await rpc(jp, 'enter')]).includes('"JP"'));
+  assert.ok(!JSON.stringify([await rpc(jp, 'enter'), await rpc(jp, 'bootstrap'), await jp.poll()]).includes('"JP"'), 'visitors never receive a country');
   await rpc(jp, 'delete_account'); for (const b of br) await rpc(b, 'delete_account');
 });
 
@@ -385,4 +386,69 @@ test('housekeeping applies retention', async () => {
   assert.equal(sql(`select count(*) from public.conversations where id='${conv}'`), '0');
   assert.equal(sql(`select count(*) from auth.users where id='${old.uid}'`), '0');
   assert.equal(sql(`select count(*) from auth.users where id='${x.uid}'`), '1');
+});
+
+const set = (key, value) => rpc(owner, 'admin_set_setting', { p_key: key, p_value: value });
+
+test('country choice: off by default, then respected on both sides', async () => {
+  const from = c => ({ headers: { 'cf-ipcountry': c } }), go = (c, country) => rpc(c, 'start_search', { p_mode: 'video', p_seeking: 'any', p_client: c.tab, p_country: country });
+  const br = await guest(from('BR')), jp = await guest(from('JP')), br2 = await guest(from('BR'));
+  await go(br, 'JP'); assert.equal((await go(br2, 'JP')).state, 'matched', 'ignored while switched off'); clean();
+  await set('country_matching_enabled', true);
+  await go(br, 'JP'); assert.equal((await go(br2, null)).state, 'searching', 'br wants Japan only');
+  assert.equal((await go(jp, 'BR')).state, 'matched'); await set('country_matching_enabled', false);
+});
+
+test('ip blocks: connection details for moderators, refusal, limits', async () => {
+  const from = ip => ({ headers: { 'cf-connecting-ip': ip, 'user-agent': 'TestPhone/1' } }), a = await guest(from('203.0.113.9')), b = await guest(from('198.51.100.7'));
+  const d = (await rpc(owner, 'admin_user', { p_user: a.uid })).device; assert.equal(d.ip, '203.0.113.9'); assert.equal(d.user_agent, 'TestPhone/1');
+  const block = (n, on = true) => rpc(owner, 'admin_set_ip', { p_network: n, p_blocked: on, p_reason: 't' });
+  await fails(block('nonsense'), 'INVALID_IP'); await fails(block('10.0.0.0/8'), 'IP_TOO_WIDE');
+  await block('203.0.113.0/24'); await fails(a.search(), 'IP_BLOCKED'); assert.equal((await rpc(a, 'bootstrap')).why, 'ip'); assert.equal((await b.search()).state, 'searching');
+  assert.equal((await rpc(owner, 'admin_ip_blocks')).blocks[0].people, 1); await block('203.0.113.0/24', false); clean(); assert.equal((await a.search()).state, 'searching');
+  await rpc(owner, 'admin_assign_role', { p_email: 'agent@example.test', p_role: 'support', p_name: 'agent' }); const agent = await login({ email: 'agent@example.test', password: 'correct-horse-9' });
+  assert.equal((await rpc(agent, 'admin_user', { p_user: a.uid })).device.ip, undefined, 'support staff do not see IP addresses');
+  sql(`update public.user_presence set last_seen_at = now() - interval '31 days' where user_id = '${a.uid}'; select private.housekeeping()`); assert.equal(sql(`select ip is null from public.user_presence where user_id = '${a.uid}'`), 't');
+});
+
+test('word filter: warning, one-hour block, only listed words, can be switched off', async () => {
+  const a = await guest(), hit = w => rpc(a, 'filter_hit', { p_word: w });
+  assert.deepEqual(await hit('hello'), { blocked: false }); assert.equal((await hit('FUCK')).left, 0); assert.equal((await hit('মাগি')).blocked, true);
+  await fails(a.search(), 'ACCOUNT_SUSPENDED');
+  const m = +sql(`select round(extract(epoch from suspended_until - now()) / 60) from public.profiles where id = '${a.uid}'`); assert.equal(m, 60);
+  await set('word_filter_enabled', false); const b = await guest(); for (let i = 0; i < 4; i++) assert.equal((await rpc(b, 'filter_hit', { p_word: 'fuck' })).blocked, false); await set('word_filter_enabled', true);
+});
+
+test('staff connect two waiting people, never against their wishes', async () => {
+  const a = await guest(), b = await guest(), idle = await guest(), join = (x, y) => rpc(owner, 'admin_connect', { p_a: x.uid, p_b: y.uid });
+  await a.search('female'); await b.search('female'); await fails(join(a, b), 'NOT_COMPATIBLE'); await fails(join(a, idle), 'NOT_WAITING');
+  sql(`update public.video_queue set seeking = 'any'`); await join(a, b); assert.equal((await a.poll()).state, 'matched'); assert.equal((await b.poll()).session.peer.id, a.uid);
+  await rpc(owner, 'admin_nudge', { p_user: idle.uid, p_mode: 'video' }); await fails(rpc(owner, 'admin_nudge', { p_user: idle.uid, p_mode: 'video' }), 'RATE_LIMITED'); assert.equal((await rpc(idle, 'heartbeat')).notifications, 1);
+});
+
+test('staff join a live chat only when both people agree', async () => {
+  const { x, y, session } = await pair(), z = await guest(), ask = () => rpc(owner, 'admin_join_ask', { p_session: session.id }), answer = (c, id, v) => rpc(c, 'staff_join_answer', { p_join: id, p_accept: v });
+  const can = (c, t) => sql(`set role authenticated; select set_config('request.jwt.claims', '{"sub":"${c.uid}"}', false); select private.realtime_write('${t}')`).split('\n').at(-1);
+  const id = await ask(), topic = `staff:${id}:${x.uid}`; assert.equal(await ask(), id); assert.equal((await rpc(owner, 'admin_join_state', { p_join: id })).status, 'pending');
+  assert.equal(can(owner, topic), 'f'); await fails(answer(z, id, true), 'NOT_FOUND');
+  await answer(x, id, true); await answer(x, id, true); assert.equal((await rpc(owner, 'admin_join_state', { p_join: id })).agreed, 1); assert.equal(can(owner, topic), 'f', 'one yes is not enough');
+  await answer(y, id, true); assert.equal((await rpc(owner, 'admin_join_state', { p_join: id })).status, 'accepted');
+  assert.deepEqual([can(owner, topic), can(x, topic), can(y, topic), can(z, topic)], ['t', 't', 'f', 'f']);
+  await rpc(y, 'staff_join_leave', { p_join: id }); assert.equal(can(owner, topic), 'f', 'either person can remove staff');
+  const again = await ask(); await answer(x, again, false); await fails(ask(), 'JOIN_DECLINED');
+});
+
+test('staff invite someone at random by gender and country; video needs a yes', async () => {
+  sql(`delete from public.user_presence`); const g = await guest({ gender: 'female', headers: { 'cf-ipcountry': 'BR' } }); await guest({ headers: { 'cf-ipcountry': 'BR' } });
+  const go = (gender, country, kind = 'video') => rpc(owner, 'admin_invite_random', { p_gender: gender, p_country: country, p_kind: kind, p_message: 'Hi' });
+  await fails(go('female', 'JP'), 'NOBODY_FREE'); assert.equal((await go('female', 'BR')).id, g.uid); await fails(go('female', 'BR'), 'NOBODY_FREE');
+  const inv = (await rpc(g, 'heartbeat')).invite; assert.equal(inv.kind, 'video'); assert.equal(await rpc(g, 'may_use_turn'), false);
+  await rpc(g, 'support_respond', { p_request: inv.id, p_accept: true }); assert.equal(await rpc(g, 'may_use_turn'), true);
+});
+
+test('gender: voice switch reaches visitors; a corrected gender is locked', async () => {
+  const a = await guest(); await rpc(owner, 'admin_save_gender', { p_code: 'male', p_label: 'Male', p_enabled: true, p_queue: true, p_seek: true, p_sort: 10, p_voice: false });
+  assert.equal((await rpc(a, 'bootstrap')).genders.find(g => g.code === 'male').voice, false); await rpc(owner, 'admin_save_gender', { p_code: 'male', p_label: 'Male', p_enabled: true, p_queue: true, p_seek: true, p_sort: 10 });
+  await rpc(owner, 'admin_set_gender', { p_user: a.uid, p_gender: 'female', p_locked: true }); sql(`update public.profiles set gender_changed_at = now() - interval '9 days' where id = '${a.uid}'`);
+  await fails(rpc(a, 'update_profile', { p_name: 'Tester', p_gender: 'male', p_age: 25, p_bio: '' }), 'GENDER_LOCKED');
 });

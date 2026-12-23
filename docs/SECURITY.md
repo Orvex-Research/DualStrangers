@@ -11,7 +11,10 @@
 - **Photos** are redrawn in the browser, which removes GPS data, and limited to five files per person. Photo links are public to anyone who has the address.
 
 - **Reported chats are the reporter's copy.** Since nothing is stored, nobody can verify it, and the console says so. Treat it as a statement, not as proof.
-- **Countries** are kept with the last-online time and shown to staff as totals only.
+- **No secret listening.** Staff can join a live chat only after both people agree. The database refuses the connection otherwise, and either person can remove staff. Do not remove this: secretly watching private calls is a crime in many countries.
+- **Connection details** (IP address, country, browser, and battery level if switched on) are deleted 30 days after the last visit, except for banned accounts. Only staff who may moderate see the IP address and browser. The privacy notice says so.
+- **The word filter runs in the browser**, because messages never reach the server. Someone with technical skill can bypass it, but the other person's browser then hides the message. Only the matched word is sent to the server.
+- **Shared photos and voice notes are not checked by anyone.** That is why they are off at first, blurred until tapped, and never saved automatically.
 - **Configuration lives in GitHub Actions secrets**, not in this repository. The project URL and publishable key still reach every visitor's browser, because the browser talks to Supabase directly. That is how Supabase is designed, and access rules, not secrecy, protect the data. The key that must stay secret is `sb_secret_…`, which this project never uses.
 - **GitHub Pages cannot send security headers.** The Content-Security-Policy is therefore in each page, narrowed to your Supabase project when publishing. Protection against being framed by other sites is done by script, which is weaker than a header. If the domain runs through Cloudflare, add the header `X-Frame-Options: DENY` under Rules → Transform Rules → Modify Response Header.
 

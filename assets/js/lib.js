@@ -30,6 +30,7 @@ const SOLID = {
   mic: ['M12 2.500A3.500 3.500 0 0 0 8.500 6v5a3.500 3.500 0 0 0 7 0V6A3.500 3.500 0 0 0 12 2.500z', 'M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M9 21h6'],
   end: ['M12 8.800c-4 0-7.500 1-9.400 2.800-.7.6-.9 1.500-.7 2.400l.4 1.600c.2.9 1.100 1.400 2 1.200l2.700-.6c.8-.2 1.300-.9 1.300-1.700v-1.600c1.100-.4 2.400-.6 3.700-.6s2.600.2 3.700.6v1.600c0 .8.5 1.500 1.300 1.700l2.700.6c.9.2 1.800-.3 2-1.200l.4-1.600c.2-.9 0-1.800-.7-2.400C19.500 9.800 16 8.800 12 8.800z'],
   next: ['M4 6.700c0-1.100 1.200-1.700 2.100-1.100l7.400 5.300c.8.500.8 1.700 0 2.200l-7.400 5.300c-.9.6-2.100 0-2.100-1.100zM17 5.800a1.300 1.300 0 0 1 2.600 0v12.400a1.300 1.300 0 0 1-2.600 0z'],
+  mic2: ['M12 2.5A3.5 3.5 0 0 0 8.5 6v5a3.5 3.5 0 0 0 7 0V6A3.5 3.5 0 0 0 12 2.5z', 'M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21'],
   text: ['M12 3.500c-5.500 0-9.800 3.500-9.800 8 0 2.400 1.200 4.600 3.200 6-.1 1-.6 2-1.400 2.800-.3.3-.1.7.3.700 1.900-.1 3.500-.8 4.700-1.700 1 .2 2 .3 3 .3 5.500 0 9.800-3.600 9.800-8.100s-4.300-8-9.800-8z'],
   user: ['M12 12a4.300 4.300 0 1 0 0-8.600A4.300 4.300 0 0 0 12 12zM3.800 19.200c0-3.300 3.700-5.400 8.200-5.400s8.200 2.100 8.200 5.400c0 .9-.7 1.600-1.600 1.600H5.400c-.9 0-1.600-.7-1.600-1.600z'],
   shield: ['M12 2.500l7.300 2.700c.4.200.7.600.7 1v5.300c0 5-3.300 8.300-7.600 9.900-.3.100-.5.100-.8 0C7.300 19.800 4 16.500 4 11.500V6.200c0-.4.3-.8.700-1z'],
@@ -37,6 +38,7 @@ const SOLID = {
 };
 SOLID.micoff = [SOLID.mic[0], SOLID.mic[1] + 'M4 3l16 18']; SOLID.camoff = [SOLID.video[0], 'M3 3l18 18'];
 const ICONS = {
+  flip: 'M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5', save: 'M12 4v11M7 11l5 5 5-5M5 20h14', sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4 4l2 2M18 18l2 2M2 12h2M20 12h2M4 20l2-2M18 6l2-2', moon: 'M20 14a8 8 0 0 1-10-10 8 8 0 1 0 10 10z', link: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2', palette: 'M12 3a9 9 0 0 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3a9 9 0 0 0-9-9zM7.5 11h.01M11 7.5h.01M15.5 8.500h.01', ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12',
   up: 'M12 19V6M6 11.500L12 5.500l6 6', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2.500-2.500L20 17M15.500 9.500h.01',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4',
   block: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6l12 12',
@@ -67,6 +69,7 @@ const ERRORS = {
   REASON_REQUIRED: 'Write a short reason. It is kept in the activity log.', JOIN_FIRST: 'Join this conversation before replying.', INVITE_DECLINED: 'This person declined an invitation in the last 24 hours.',
   INVALID_SETTING: 'That value is not valid for this setting.', LAST_GENDER: 'Keep at least one gender option enabled.', GENDER_IN_USE: 'People are using this option. Disable it instead.',
   STAFF_NOT_FOUND: 'No confirmed account uses that email. Add the user in Supabase first.', STAFF_UNCONFIRMED: 'That email address is not confirmed yet.', LAST_OWNER: 'There must always be at least one Owner.',
+  IP_BLOCKED: 'Access from your network is blocked. If this is a mistake, try another network or contact us.', GENDER_LOCKED: 'Our team set your gender after a report. Contact support to change it.', INVALID_IP: 'Enter an IP address such as 203.0.113.9, or a range such as 203.0.113.0/24.', IP_TOO_WIDE: 'That range is too wide. Use /16 or narrower.', IP_IS_YOURS: 'That range includes your own connection.', NOT_WAITING: 'Both people must be waiting for a match right now.', NOT_COMPATIBLE: 'These two cannot be connected: they want different chat types or people, or one has blocked the other.', JOIN_DECLINED: 'They declined a moment ago. You can ask again after 10 minutes.', JOIN_BUSY: 'Another staff member has already asked to join.', NOBODY_FREE: 'Nobody who fits is free right now.',
   INVALID_REQUEST: 'That is not possible right now.', anonymous_provider_disabled: 'Guest access is not switched on yet. The site owner needs to enable anonymous sign-ins in Supabase.',
   over_request_rate_limit: 'Too many new guests from your network. Try again in a little while.', invalid_credentials: 'The email or password is not right.',
 };

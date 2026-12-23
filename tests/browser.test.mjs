@@ -100,14 +100,14 @@ test('admin: locked out without a role, every page works, support with consent a
   await a.goto(BASE + '/admin/users/'); await a.waitForURL(/admin\/login/); await shot(a, 'admin-login');
   await a.fill('#email', 'owner@example.test'); await a.fill('#password', 'wrong-one'); await a.getByRole('button', { name: 'Sign in' }).click(); await a.locator('.toast.bad').waitFor();
   await a.fill('#password', 'correct-horse-9'); await a.getByRole('button', { name: 'Sign in' }).click(); await a.waitForURL(/admin\/users/); await a.getByRole('button', { name: 'Gil' }).waitFor();
-  for (const u of ['', 'matching/', 'countries/', 'reports/', 'roles/', 'logs/', 'settings/', 'support/', 'users/', 'branding/', 'live/']) { await a.goto(BASE + '/admin/' + u); await a.locator('main .panel').first().waitFor(); await a.waitForTimeout(400); assert.equal(await a.locator('.fresh', { hasText: 'failed' }).count(), 0, u); await shot(a, 'admin_' + u.replace('/', '')); }
+  for (const u of ['', 'matching/', 'countries/', 'reports/', 'roles/', 'logs/', 'settings/', 'support/', 'users/', 'branding/', 'appearance/', 'ips/', 'live/']) { await a.goto(BASE + '/admin/' + u); await a.locator('main .panel').first().waitFor(); await a.waitForTimeout(400); assert.equal(await a.locator('.fresh', { hasText: 'failed' }).count(), 0, u); await shot(a, 'admin_' + u.replace('/', '')); }
   await a.goto(BASE + '/admin/branding/'); const red = Buffer.from(await a.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 600, 600); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
   await a.setInputFiles('#file-icon', { name: 'i.png', mimeType: 'image/png', buffer: red }); await a.locator('.toast', { hasText: 'App icon changed' }).waitFor();
   const v = await person(); await v.goto(BASE + '/'); await v.waitForFunction(() => document.querySelector('link[rel=icon]').href.includes('/branding/icon.png?v='));
   const { build } = await import('../scripts/build.mjs'), { mkdtemp, stat } = await import('node:fs/promises'), dir = await mkdtemp('/tmp/ds-'); await build({ SUPABASE_URL: URL_, SUPABASE_PUBLISHABLE_KEY: KEY }, dir + '/x');
   assert.notEqual((await stat(dir + '/x/brand/icon.png')).size, (await stat(dir + '/x/assets/img/icon.png')).size, 'the next publish includes the new icon');
   await a.getByRole('button', { name: 'Restore original' }).first().click(); await a.locator('.toast', { hasText: 'Original restored' }).waitFor(); await v.reload(); await v.locator('.online', { hasText: 'online' }).waitFor(); assert.match(await v.evaluate(() => document.querySelector('link[rel=icon]').href), /\/brand\/icon\.png$/); await v.context().close(); await a.goto(BASE + '/admin/live/');
-  await a.locator('tr', { hasText: 'Gil' }).getByRole('button', { name: 'Invite to support' }).click(); await a.fill('#i-message', 'Hi, this is Olive.'); await a.getByRole('button', { name: 'Send invitation' }).click();
+  await a.locator('tr', { hasText: 'Gil' }).getByRole('button', { name: 'Invite' }).click(); await a.fill('#i-message', 'Hi, this is Olive.'); await a.getByRole('button', { name: 'Send invitation' }).click();
   await g.locator('.official', { hasText: 'Olive' }).waitFor(); assert.equal(await g.evaluate(() => document.body.dataset.phase), 'searching', 'the visitor is not interrupted'); await shot(g, 'invite');
   await g.getByRole('button', { name: 'End', exact: true }).click(); await phase(g, 'idle'); await g.getByRole('button', { name: 'Accept' }).click(); await g.locator('.staff', { hasText: 'DualStrangers staff' }).waitFor();
   await a.goto(BASE + '/admin/support/'); await a.locator('.desk li button').first().click(); await a.fill('.message-input', 'How can I help?'); await a.keyboard.press('Enter'); await g.locator('.theirs', { hasText: 'How can I help?' }).waitFor();
@@ -127,6 +127,52 @@ test('blocked country sees only a notice', async () => {
   const p = await person({ extraHTTPHeaders: { 'cf-ipcountry': 'FR' } });
   await p.route(URL_ + '/**', r => r.continue({ headers: { ...r.request().headers(), 'cf-ipcountry': 'FR' } })); await p.goto(BASE + '/'); await p.locator('h1', { hasText: 'Not available' }).waitFor();
   sql(`update public.platform_settings set value='false' where key='country_blocking_enabled'; delete from public.country_blocks`); await p.context().close();
+});
+
+const signIn = async () => { const a = await person(); await a.goto(BASE + '/admin/login/'); await a.fill('#email', 'owner@example.test'); await a.fill('#password', 'correct-horse-9'); await a.getByRole('button', { name: 'Sign in' }).click(); await a.waitForURL(BASE + '/admin/'); return a; };
+const setting = (k, v) => sql(`update public.platform_settings set value = '${JSON.stringify(v)}' where key = '${k}'`);
+
+test('control centre: connect two people by hand, join with consent as a third, photos stay off the server', async () => {
+  setting('photo_sharing_enabled', true); setting('country_matching_enabled', true);
+  const [x, y, a] = await Promise.all([person(), person({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), signIn()]);
+  await Promise.all([x, y].map(p => p.goto(BASE + '/video/'))); await x.locator('.country select').waitFor();
+  // Both want women, so nothing matches until staff see them waiting and one changes their mind.
+  for (const p of [x, y]) await p.locator('.segments label', { hasText: 'Female' }).click();
+  await onboard(x, 'Hal', 'male'); await onboard(y, 'Ian', 'male'); await Promise.all([phase(x, 'searching'), phase(y, 'searching')]);
+  await a.goto(BASE + '/admin/live/'); for (const n of ['Hal', 'Ian']) await a.getByLabel('Choose ' + n).check(); await a.getByRole('button', { name: 'Connect the two' }).click(); await a.locator('.toast.bad', { hasText: 'cannot be connected' }).waitFor();
+  sql(`update public.video_queue set seeking = 'any', seek_country = 'ZZ' where user_id in (select id from public.profiles where display_name = 'Hal')`); await a.waitForTimeout(3300); assert.equal(await x.evaluate(() => document.body.dataset.phase), 'searching');
+  sql(`update public.video_queue set seeking = 'any', seek_country = null`); await Promise.race([a.getByRole('button', { name: 'Connect the two' }).click().catch(() => {}), phase(x, 'connected')]); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
+  const j = a; await a.getByRole('button', { name: 'Ask to join' }).click(); await j.locator('h2', { hasText: 'Waiting for both' }).waitFor();
+  await x.locator('.official', { hasText: 'Olive' }).waitFor(); await shot(x, 'join-ask'); await x.getByRole('button', { name: 'Let them in' }).click(); await j.locator('p', { hasText: '1 of 2' }).waitFor(); assert.equal(await x.locator('.staff-pane video').count(), 0);
+  await y.getByRole('button', { name: 'Let them in' }).click(); for (const p of [x, y]) await p.waitForFunction(() => document.querySelector('.staff-pane video')?.videoWidth > 0);
+  await j.waitForFunction(() => document.querySelectorAll('.support-panes video').length === 3 && [...document.querySelectorAll('.support-panes video')].every(v => v.videoWidth > 0));
+  await j.fill('.message-input', 'Hello both'); await j.keyboard.press('Enter'); await x.locator('.theirs', { hasText: 'Olive, DualStrangers staff' }).waitFor(); await x.fill('.message-input', 'hi olive'); await x.keyboard.press('Enter'); await j.locator('.theirs', { hasText: 'hi olive' }).waitFor(); await x.waitForTimeout(400); await shot(x, 'three'); await shot(y, 'three-mobile'); await shot(j, 'three-admin');
+  const seen = []; x.on('request', q => seen.push(q.url())); const png = Buffer.from(await x.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const g = c.getContext('2d'); g.fillStyle = 'orange'; g.fillRect(0, 0, 900, 600); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await x.setInputFiles('.composer input[type=file]', { name: 'p.png', mimeType: 'image/png', buffer: png }); await y.locator('.veil img').waitFor({ state: 'attached' }); assert.equal(await y.evaluate(() => { const i = document.querySelector('.veil img'); return i.decode().then(() => i.naturalWidth); }), 900); assert.ok(!seen.some(u => u.includes('/storage/')), 'the photo is never uploaded');
+  await x.getByRole('button', { name: 'Remove' }).click(); await j.locator('h2', { hasText: 'removed' }).waitFor(); assert.equal(await x.evaluate(() => document.body.dataset.phase), 'connected', 'the two keep talking');
+  await Promise.all([x, y, a].map(p => p.context().close())); setting('photo_sharing_enabled', false); setting('country_matching_enabled', false); sql('delete from public.video_queue');
+});
+
+test('bad words: warned, then blocked for an hour', async () => {
+  const [x, y] = await Promise.all([person(), person()]); await Promise.all([x, y].map(p => p.goto(BASE + '/text/'))); await onboard(x, 'Jo', 'male'); await onboard(y, 'Kay', 'female'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
+  const say = async t => { await x.fill('.message-input', t); await x.keyboard.press('Enter'); };
+  await x.waitForFunction(() => !document.querySelector('.message-input').disabled); await say('what the FUUUCK'); await x.locator('.toast.bad', { hasText: 'not allowed' }).waitFor(); await say('fine'); await y.locator('.theirs', { hasText: 'fine' }).waitFor(); assert.equal(await y.locator('.bubbles', { hasText: 'FUU' }).count(), 0);
+  await say('fuck off'); await x.locator('h1', { hasText: 'suspended' }).waitFor(); await shot(x, 'blocked-words'); await phase(y, 'ended'); await Promise.all([x, y].map(p => p.context().close()));
+});
+
+test('devices: a missing microphone or camera does not stop anyone; colours follow the theme', async () => {
+  setting('theme', 'sunset'); const only = async (p, kind) => p.addInitScript(kind => { const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = c => { if (!kind || (kind === 'video' ? c.audio : c.video)) return Promise.reject(new DOMException('', 'NotFoundError')); return real(c); }; }, kind);
+  const [x, y, z] = await Promise.all([person(), person(), person()]); await only(x, 'video'); await only(y, 'audio'); await only(z, null); await Promise.all([x, y, z].map(p => p.goto(BASE + '/video/')));
+  await onboard(z, 'Zed', 'male'); await z.locator('dialog', { hasText: 'No camera found' }).waitFor(); await shot(z, 'no-camera');
+  assert.equal((await z.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))).trim(), '#c9341f');
+  await onboard(x, 'Vic', 'male'); await onboard(y, 'Aud', 'female'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
+  await y.waitForFunction(() => document.querySelector('video.remote').videoWidth > 0); assert.deepEqual(await x.evaluate(() => document.querySelector('video.remote').srcObject.getTracks().map(t => t.kind)), ['audio']);
+  await Promise.all([x, y, z].map(p => p.context().close())); setting('theme', 'ocean');
+});
+
+test('themes: 20 gradients, all with readable buttons', async () => {
+  const src = (await (await import('node:fs/promises')).readFile(new URL('../assets/js/theme.js', import.meta.url), 'utf8')), t = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
+  assert.equal(Object.keys(t.THEMES).length, 20); for (const [k, [, a]] of Object.entries(t.THEMES)) assert.ok(1.05 / (t.luminance(a) + .05) >= 4.5, k); assert.deepEqual(t.themeColors('custom:#000000,red,#fff'), t.themeColors('ocean'));
 });
 
 test('configuration: secrets are refused, a missing setup is explained', async () => {

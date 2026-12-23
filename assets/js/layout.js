@@ -1,5 +1,6 @@
 // Header, footer, notifications, support invitations and the profile form.
 import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num, AppError } from './lib.js';
+import { applyTheme } from './theme.js';
 import { sb, state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
 
 export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
@@ -33,7 +34,8 @@ export async function page({ identity = false, footer = true, render } = {}) {
   const main = $('#main');
   try {
     const b = await boot();
-    if (b.blocked) throw new AppError('COUNTRY_BLOCKED');
+    if (b.blocked) throw new AppError(b.why === 'ip' ? 'IP_BLOCKED' : 'COUNTRY_BLOCKED');
+    applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
     for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon]'), 'href']]) if (b.brand?.[k]) el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`;
     if (b.online != null) { online.hidden = false; online.textContent = `${num(b.online)} online`; }
@@ -41,19 +43,21 @@ export async function page({ identity = false, footer = true, render } = {}) {
     if (identity || await hasSession()) await enter();
     if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',
       [state.me.status_reason, state.me.suspended_until && `It will be active again ${when(state.me.suspended_until)}.`].filter(Boolean).join(' '), h('a.button.primary', { href: '/support/' }, 'Contact support')));
+    if (state.me && b.settings.collect_battery && navigator.getBattery) navigator.getBattery().then(x => { const send = () => rpc('set_battery', { p_level: Math.round(x.level * 100) }).catch(() => {}); send(); x.addEventListener('levelchange', send); });
     await render?.(main);
   } catch (e) {
     const err = toError(e);
-    if (err.code === 'COUNTRY_BLOCKED') fill(main, notice('Not available in your region', 'DualStrangers cannot be used from the country you are connecting from.'));
+    if (err.code === 'IP_BLOCKED') fill(main, notice('Access is blocked', err.message));
+    else if (err.code === 'COUNTRY_BLOCKED') fill(main, notice('Not available in your region', 'DualStrangers cannot be used from the country you are connecting from.'));
     else if (identity) fill(main, notice('We could not open this page', err.message, h('button.primary', { type: 'button', onclick: () => location.reload() }, 'Try again')));
     else render?.(main);
   }
 }
 export const notice = (title, text, ...actions) => h('section.notice', mark(), h('h1', title), h('p', text), h('div.row', actions));
 
-function supportBanner(id, text, actions) {
+export function supportBanner(id, text, actions) {
   if ($(`[data-banner=${id}]`)) return;
-  const b = h('aside.official', { 'data-banner': id, role: 'alertdialog', 'aria-label': 'Official support' }, h('strong', icon('shield'), 'Official DualStrangers support'), h('p', text), h('div.row', actions));
+  const b = h('aside.official', { 'data-banner': id, role: 'alertdialog', 'aria-label': 'Official message' }, h('strong', icon('shield'), 'Official DualStrangers team'), h('p', text), h('div.row', actions));
   document.body.append(b); return b;
 }
 function supportInvite(r) {
@@ -63,7 +67,7 @@ function supportInvite(r) {
     const url = `/support/?c=${conversation_id}`;
     if (document.body.dataset.busy) window.open(url, '_blank', 'noopener'); else location.href = url;
   });
-  const b = supportBanner('invite', `An admin invites you to a text support chat about “${r.subject}”: ${r.message}`, [h('button.primary', { type: 'button', onclick: answer(true) }, 'Accept'), h('button.ghost', { type: 'button', onclick: answer(false) }, 'Decline')]);
+  const b = supportBanner('invite', `${r.kind === 'video' ? 'Our team invites you to a video call. You will see a staff member and they will see you, once you turn on your camera.' : 'Our team invites you to a text chat.'} “${r.message}”`, [h('button.primary', { type: 'button', onclick: answer(true) }, 'Accept'), h('button.ghost', { type: 'button', onclick: answer(false) }, 'Decline')]);
 }
 async function showNotifications() {
   const list = await rpc('read_notifications'); refreshBadges();
@@ -100,7 +104,7 @@ export function seekPicker(value, onchange) {
   return h('fieldset.segments', h('legend', 'I want to meet'), h('div', options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l)))));
 }
 
-const REASONS = [['underage', 'They may be under 18'], ['nudity', 'Nudity or sexual content'], ['harassment', 'Harassment or bullying'], ['hate', 'Hate or discrimination'], ['violence', 'Violence or threats'], ['scam', 'Scam or spam'], ['impersonation', 'Pretending to be someone'], ['other', 'Something else']];
+const REASONS = [['underage', 'They may be under 18'], ['nudity', 'Nudity or sexual content'], ['harassment', 'Harassment or bullying'], ['hate', 'Hate or discrimination'], ['violence', 'Violence or threats'], ['scam', 'Scam or spam'], ['impersonation', 'Pretending to be someone'], ['wrong_gender', 'Not the gender they chose'], ['other', 'Something else']];
 export function reportDialog(conversation, name, history, done) {
   const cat = select(REASONS, 'harassment', { id: 'r-cat' }), details = h('textarea#r-details', { rows: 3, maxlength: 1000 }), attach = h('input#r-attach', { type: 'checkbox' }), block = h('input#r-block', { type: 'checkbox', checked: true });
   dialog({ title: `Report ${name}`, body: h('div.form', field('What happened?', cat), field('Details', details, 'Optional'),

@@ -1,0 +1,17 @@
+{
+ "name": "DualStrangers",
+ "short_name": "DualStrangers",
+ "description": "Random video and text chat between two strangers.",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#000000",
+ "theme_color": "#121214",
+ "icons": [
+  {
+   "src": "/brand/icon.png",
+   "sizes": "any",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

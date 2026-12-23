@@ -18,8 +18,10 @@ export class Call {
     const pc = this.pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: this.ice.relay_only ? 'relay' : 'all' });
     const remote = new MediaStream();
     for (const t of this.stream?.getTracks() ?? []) pc.addTrack(t, this.stream);
+    // Without a camera or microphone of our own, still ask to receive theirs.
+    if (this.stream && this.caller) for (const k of ['audio', 'video']) if (!this.stream.getTracks().some(t => t.kind === k)) pc.addTransceiver(k, { direction: 'recvonly' });
     if (this.onchat) { // negotiated: both sides open the same channel, no extra round trip
-      this.dc = pc.createDataChannel('chat', { negotiated: true, id: 0 });
+      this.dc = pc.createDataChannel('chat', { negotiated: true, id: 0 }); this.dc.binaryType = 'arraybuffer';
       this.dc.onopen = () => !this.closed && this.onopen?.(); this.dc.onmessage = e => !this.closed && this.onchat(e.data);
     }
     pc.ontrack = e => { remote.addTrack(e.track); this.onremote(remote); };
@@ -38,6 +40,18 @@ export class Call {
 
   // Sends to the other browser directly. Returns false if the channel is not open.
   tell(data) { if (this.dc?.readyState !== 'open') return false; this.dc.send(JSON.stringify(data)); return true; }
+
+  // Sends a photo or voice note in small pieces, waiting whenever the connection is busy.
+  async sendFile(head, buffer) {
+    if (!this.tell(head)) return false;
+    for (let i = 0; i < buffer.byteLength; i += 16384) {
+      while (this.dc?.readyState === 'open' && this.dc.bufferedAmount > 524288) await new Promise(r => setTimeout(r, 40));
+      if (this.dc?.readyState !== 'open') return false;
+      this.dc.send(buffer.slice(i, i + 16384));
+    }
+    return true;
+  }
+  setVideo(track) { const s = this.pc?.getSenders().find(x => x.track?.kind === 'video') ?? this.videoSender; if (s) { this.videoSender = s; s.replaceTrack(track).catch(() => {}); } }
 
   // Neither side knows when the other has joined the channel, so both say hello until answered.
   hello() { clearInterval(this.greeter); this.send('hello', false); if (!this.met) this.greeter = setInterval(() => this.send('hello', false), 1500); }
@@ -99,16 +113,28 @@ export class Call {
   }
 }
 
-export async function openCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot use the camera here. Open the site over HTTPS in a current version of Chrome, Safari, Firefox or Edge.');
-  try {
-    return await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: { echoCancellation: true, noiseSuppression: true } });
-  } catch (e) {
-    throw new Error({
-      NotAllowedError: 'Camera and microphone access is blocked. Allow both in your browser’s site settings, then try again.',
-      NotFoundError: 'We could not find a camera and microphone. Connect them, or use text chat.',
-      NotReadableError: 'Another app is using your camera or microphone. Close it and try again.',
-    }[e.name] ?? 'Your camera could not start. Reload the page and try again.');
-  }
+const VIDEO = facing => ({ width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: facing }), AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+// Uses whatever the device has: camera and microphone, or only one of them.
+export async function openCamera({ voice = true } = {}) {
+  const media = navigator.mediaDevices;
+  if (!media?.getUserMedia) throw new Error('This browser cannot use the camera here. Use a current version of Chrome, Safari, Firefox or Edge.');
+  const tries = [{ video: VIDEO('user'), audio: voice && AUDIO }, { video: true, audio: false }, ...(voice ? [{ video: false, audio: AUDIO }] : [])];
+  let first;
+  for (const t of tries) { try { return await media.getUserMedia(t); } catch (e) { first ??= e; if (!['NotFoundError', 'OverconstrainedError', 'NotReadableError'].includes(e.name)) break; } }
+  const err = new Error({
+    NotAllowedError: 'Camera and microphone access is blocked. Tap the icon beside the address, allow both, then press Start again.',
+    NotFoundError: 'This device has no camera or microphone that the browser can see. Connect one, or use text chat.',
+    NotReadableError: 'Another app is using your camera or microphone. Close it and try again.',
+  }[first.name] ?? 'Your camera could not start. Reload the page and try again.');
+  err.noDevice = first.name === 'NotFoundError'; throw err;
 }
+// Front and back camera on phones; the next connected camera on computers.
+export async function otherCamera(current) {
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), now = current?.getSettings() ?? {};
+  const touch = matchMedia('(pointer: coarse)').matches, back = now.facingMode !== 'environment';
+  current?.stop(); // phones cannot open two cameras at once
+  const want = touch ? VIDEO({ ideal: back ? 'environment' : 'user' }) : { ...VIDEO('user'), facingMode: undefined, deviceId: { exact: cams[(cams.findIndex(c => c.deviceId === now.deviceId) + 1) % cams.length].deviceId } };
+  const s = await navigator.mediaDevices.getUserMedia({ video: want }); return { track: s.getVideoTracks()[0], back: touch && back };
+}
+export const cameraCount = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length;
 export const stopStream = s => s?.getTracks().forEach(t => t.stop());
