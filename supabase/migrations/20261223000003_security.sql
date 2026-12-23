@@ -5,7 +5,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['gender_options','platform_settings','profiles','user_preferences','user_presence','blocks','conversations','conversation_members',
-    'messages','video_queue','video_sessions','active_session_members','reports','notifications','country_blocks','country_block_attempts',
+    'video_queue','video_sessions','active_session_members','reports','notifications','country_blocks','country_block_attempts',
     'admin_roles','admin_role_permissions','admin_audit_logs','support_requests','support_conversations','support_messages'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
@@ -34,10 +34,6 @@ create policy "ds: own blocks" on public.blocks for select to authenticated usin
 create policy "ds: own memberships" on public.conversation_members for select to authenticated using (user_id = (select auth.uid()));
 create policy "ds: own conversations" on public.conversations for select to authenticated using (
   exists (select 1 from public.conversation_members m where m.conversation_id = conversations.id and m.user_id = (select auth.uid())));
--- No staff clause here on purpose: staff cannot read private chats.
-create policy "ds: own messages" on public.messages for select to authenticated using (
-  exists (select 1 from public.conversation_members m where m.conversation_id = messages.conversation_id and m.user_id = (select auth.uid())
-          and messages.created_at > coalesce(m.cleared_at, '-infinity')));
 create policy "ds: own queue row" on public.video_queue for select to authenticated using (user_id = (select auth.uid()) or (select private.has_perm('live.view')));
 create policy "ds: own sessions" on public.video_sessions for select to authenticated using ((select auth.uid()) in (user_a, user_b) or (select private.has_perm('live.view')));
 create policy "ds: own notifications" on public.notifications for select to authenticated using (user_id = (select auth.uid()));
@@ -58,10 +54,10 @@ declare
   f record;
   public_api text[] := array['bootstrap'];
   signed_in text[] := array['enter','heartbeat','update_profile','set_avatar','delete_account','start_search','poll_search','stop_search','leave_session','session_ping',
-    'send_message','list_conversations','mark_read','keep_chat','delete_conversation','block_peer','unblock','list_blocks','report_peer','read_notifications',
+    'block_peer','unblock','list_blocks','report_peer','read_notifications',
     'support_ask','support_respond','support_cancel','support_state','support_messages_list','support_send','support_video','support_ice','support_close','may_use_turn',
     'admin_me','admin_stats','admin_live','admin_users','admin_user','admin_set_user_status','admin_reset_profile','admin_end_session','admin_reports','admin_report_update',
-    'admin_save_gender','admin_delete_gender','admin_set_setting','admin_countries','admin_set_country','admin_support_inbox','admin_support_accept','admin_support_invite',
+    'admin_save_gender','admin_delete_gender','admin_set_setting','admin_log_brand','admin_countries','admin_set_country','admin_support_inbox','admin_support_accept','admin_support_invite',
     'admin_support_withdraw','admin_support_join','admin_staff','admin_assign_role','admin_remove_role','admin_set_permission','admin_logs'];
 begin
   for f in select p.oid::regprocedure as sig, n.nspname, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -72,7 +68,7 @@ end $$;
 
 -- ───────────── Realtime: private channels only ─────────────
 -- user:<id>      server → one person            (they may only listen)
--- session:<id>   the two people in a live call  (WebRTC signalling, typing)
+-- session:<id>   the two people in a live call  (WebRTC signalling)
 -- support:<id>   visitor + staff member, only while video support is accepted
 -- admin:live     staff
 create or replace function private.realtime_write(p_topic text) returns boolean
@@ -98,8 +94,8 @@ declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and (p.proname like 'admin\_%' or p.proname like 'support\_%' or p.proname = any (array['enter','heartbeat','update_profile','set_avatar',
-             'delete_account','start_search','poll_search','stop_search','leave_session','session_ping','send_message','list_conversations','mark_read','keep_chat',
-             'delete_conversation','block_peer','unblock','list_blocks','report_peer','read_notifications','may_use_turn'])) loop
+             'delete_account','start_search','poll_search','stop_search','leave_session','session_ping',
+             'block_peer','unblock','list_blocks','report_peer','read_notifications','may_use_turn'])) loop
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
 end $$;
@@ -134,6 +130,15 @@ create policy "ds: upload own photo" on storage.objects for insert to authentica
   bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text and (select private.am_active()) and private.has_photo_slot());
 create policy "ds: delete own photo" on storage.objects for delete to authenticated using (
   bucket_id = 'avatars' and ((storage.foldername(name))[1] = (select auth.uid())::text or (select private.has_perm('users.moderate'))));
+
+-- Site logo, icon and sharing picture. Served through /brand/… on the website.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('branding', 'branding', true, 2097152, array['image/png'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "ds: staff branding" on storage.objects;
+create policy "ds: staff branding" on storage.objects for all to authenticated
+  using (bucket_id = 'branding' and (select private.has_perm('settings.manage')))
+  with check (bucket_id = 'branding' and name in ('icon.png', 'logo.png', 'share.png') and (select private.has_perm('settings.manage')));
 
 -- ───────────── Schedule: end dead sessions, apply retention ─────────────
 do $$

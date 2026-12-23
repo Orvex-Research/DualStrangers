@@ -122,7 +122,6 @@ begin
   where id = p_session and status <> 'ended' returning * into s;
   if not found then return; end if;
   delete from public.active_session_members where session_id = p_session;
-  update public.conversations set closed = true where id = s.conversation_id and not saved;
   perform private.push(s.user_a, 'session_ended', jsonb_build_object('session_id', s.id, 'reason', p_reason, 'mine', s.user_a is not distinct from p_by));
   perform private.push(s.user_b, 'session_ended', jsonb_build_object('session_id', s.id, 'reason', p_reason, 'mine', s.user_b is not distinct from p_by));
 end $$;
@@ -256,8 +255,6 @@ end $$;
 create or replace function private.badges(p_user uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'messages', (select count(*) from public.conversation_members cm join public.messages m on m.conversation_id = cm.conversation_id
-                 where cm.user_id = p_user and m.sender_id <> p_user and m.created_at > greatest(cm.last_read_at, coalesce(cm.cleared_at, cm.last_read_at))),
     'support', (select count(*) from public.support_conversations c join public.support_messages m on m.conversation_id = c.id
                 where c.user_id = p_user and m.sender_kind <> 'user' and m.created_at > c.user_last_read_at),
     'notifications', (select count(*) from public.notifications where user_id = p_user and read_at is null),
@@ -267,7 +264,8 @@ language sql stable security definer set search_path = '' as $$
 
 create or replace function private.touch(p_user uuid) returns void
 language sql security definer set search_path = '' as $$
-  insert into public.user_presence (user_id) values (p_user) on conflict (user_id) do update set last_seen_at = now() $$;
+  insert into public.user_presence (user_id, country) values (p_user, left(private.request_country(), 2))
+  on conflict (user_id) do update set last_seen_at = now(), country = excluded.country $$;
 
 -- Creates or restores the caller's profile.
 create or replace function public.enter() returns jsonb
@@ -419,81 +417,7 @@ begin
   return jsonb_build_object('active', true);
 end $$;
 
--- ── Private chat ──
-create or replace function public.send_message(p_conversation uuid, p_body text) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare me public.profiles; v_peer uuid; v_body text := private.clean_text(p_body); m public.messages;
-begin
-  me := private.require_user();
-  v_peer := private.peer_of(p_conversation);
-  perform private.rate_limit('message', 12, 10);
-  if char_length(v_body) not between 1 and 1000 then perform private.fail('INVALID_MESSAGE'); end if;
-  if v_peer is null or exists (select 1 from public.conversations where id = p_conversation and closed)
-    or exists (select 1 from public.blocks where (blocker_id = me.id and blocked_id = v_peer) or (blocker_id = v_peer and blocked_id = me.id))
-    then perform private.fail('CHAT_CLOSED'); end if;
-  insert into public.messages (conversation_id, sender_id, body) values (p_conversation, me.id, v_body) returning * into m;
-  update public.conversations set last_message_at = m.created_at where id = p_conversation;
-  perform private.push(v_peer, 'message', to_jsonb(m));
-  return to_jsonb(m);
-end $$;
-
-create or replace function public.list_conversations() returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(x.j order by x.at desc), '[]') from (
-    select coalesce(c.last_message_at, c.created_at) as at, jsonb_build_object(
-      'id', c.id, 'saved', c.saved, 'closed', c.closed, 'created_at', c.created_at, 'i_want', cm.wants_to_keep, 'they_want', coalesce(o.wants_to_keep, false),
-      'blocked', exists (select 1 from public.blocks b where b.blocker_id = cm.user_id and b.blocked_id = o.user_id),
-      'peer_read_at', o.last_read_at, 'peer', private.public_profile(o.user_id),
-      'last', (select jsonb_build_object('body', left(m.body, 120), 'at', m.created_at, 'mine', m.sender_id = cm.user_id) from public.messages m
-               where m.conversation_id = c.id and m.created_at > coalesce(cm.cleared_at, '-infinity') order by m.id desc limit 1),
-      'unread', (select count(*) from public.messages m where m.conversation_id = c.id and m.sender_id <> cm.user_id
-                 and m.created_at > greatest(cm.last_read_at, coalesce(cm.cleared_at, '-infinity')))) as j
-    from public.conversation_members cm
-    join public.conversations c on c.id = cm.conversation_id
-    left join public.conversation_members o on o.conversation_id = c.id and o.user_id <> cm.user_id
-    where cm.user_id = auth.uid()
-      and (cm.cleared_at is null or c.last_message_at > cm.cleared_at)
-      and (c.last_message_at is not null or c.saved)
-    order by 1 desc limit 100) x $$;
-
-create or replace function public.mark_read(p_conversation uuid) returns void
-language plpgsql security definer set search_path = '' as $$
-declare v_peer uuid := private.peer_of(p_conversation);
-begin
-  update public.conversation_members set last_read_at = now() where conversation_id = p_conversation and user_id = auth.uid();
-  perform private.push(v_peer, 'read', jsonb_build_object('conversation_id', p_conversation, 'at', now()));
-end $$;
-
-create or replace function public.keep_chat(p_conversation uuid) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare me public.profiles; v_peer uuid; v_both boolean;
-begin
-  me := private.require_user();
-  v_peer := private.peer_of(p_conversation);
-  perform private.rate_limit('keep', 30, 600);
-  perform 1 from public.conversations where id = p_conversation for update;
-  if v_peer is null or exists (select 1 from public.blocks where (blocker_id = me.id and blocked_id = v_peer) or (blocker_id = v_peer and blocked_id = me.id))
-    then perform private.fail('CHAT_CLOSED'); end if;
-  update public.conversation_members set wants_to_keep = true where conversation_id = p_conversation and user_id = me.id;
-  select bool_and(wants_to_keep) into v_both from public.conversation_members where conversation_id = p_conversation;
-  if v_both then update public.conversations set saved = true, closed = false where id = p_conversation; end if;
-  perform private.push(v_peer, 'keep', jsonb_build_object('conversation_id', p_conversation, 'saved', v_both));
-  return jsonb_build_object('saved', v_both);
-end $$;
-
-create or replace function public.delete_conversation(p_conversation uuid) returns void
-language plpgsql security definer set search_path = '' as $$
-declare v_peer uuid := private.peer_of(p_conversation);
-begin
-  if exists (select 1 from public.active_session_members a join public.video_sessions s on s.id = a.session_id
-             where a.user_id = auth.uid() and s.conversation_id = p_conversation) then perform private.fail('IN_SESSION'); end if;
-  update public.conversation_members set cleared_at = now(), last_read_at = now(), wants_to_keep = false where conversation_id = p_conversation and user_id = auth.uid();
-  update public.conversations set closed = true where id = p_conversation;
-  -- Gone for both people: remove it completely.
-  if v_peer is null or not exists (select 1 from public.conversation_members where conversation_id = p_conversation and cleared_at is null) then
-    delete from public.conversations where id = p_conversation; end if;
-end $$;
-
+-- ── Block and report ──
 create or replace function private.block(p_peer uuid, p_conversation uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v uuid;
@@ -502,7 +426,6 @@ begin
   select a.session_id into v from public.active_session_members a join public.active_session_members b on b.session_id = a.session_id
     where a.user_id = auth.uid() and b.user_id = p_peer;
   if v is not null then perform private.end_session(v, 'skip', auth.uid()); end if;
-  update public.conversations set closed = true where id = p_conversation;
 end $$;
 create or replace function public.block_peer(p_conversation uuid) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -516,18 +439,21 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', b.blocked_id, 'display_name', p.display_name, 'created_at', b.created_at) order by b.created_at desc), '[]')
   from public.blocks b join public.profiles p on p.id = b.blocked_id where b.blocker_id = auth.uid() $$;
 
-create or replace function public.report_peer(p_conversation uuid, p_category text, p_details text, p_attach_chat boolean, p_block boolean) returns void
+-- p_messages: the chat lives only in the two browsers, so the reporter sends their own copy.
+-- Staff are told that it cannot be verified.
+create or replace function public.report_peer(p_conversation uuid, p_category text, p_details text, p_messages jsonb, p_block boolean) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_peer uuid := private.peer_of(p_conversation); v_me text; v_them text; v_evidence jsonb; v_max int := private.num('auto_suspend_reports'); v_cleared timestamptz;
+declare v_peer uuid := private.peer_of(p_conversation); v_me text; v_them text; v_evidence jsonb; v_max int := private.num('auto_suspend_reports');
 begin
   if v_peer is null then perform private.fail('NOT_FOUND'); end if;
   perform private.rate_limit('report', 10, 3600);
   select display_name into v_me from public.profiles where id = auth.uid();
   select display_name into v_them from public.profiles where id = v_peer;
-  if p_attach_chat then
-    select cleared_at into v_cleared from public.conversation_members where conversation_id = p_conversation and user_id = auth.uid();
-    select jsonb_agg(jsonb_build_object('from', case when t.sender_id = v_peer then 'reported' else 'reporter' end, 'body', t.body, 'at', t.created_at) order by t.id) into v_evidence
-    from (select * from public.messages where conversation_id = p_conversation and created_at > coalesce(v_cleared, '-infinity') order by id desc limit 100) t;
+  if jsonb_typeof(p_messages) = 'array' then
+    if length(p_messages::text) > 250000 then perform private.fail('INVALID_REQUEST'); end if;
+    select jsonb_agg(jsonb_build_object('from', case when m ->> 'mine' = 'true' then 'reporter' else 'reported' end,
+        'body', left(private.clean_text(m ->> 'body'), 1000), 'at', left(m ->> 'at', 30)) order by n) into v_evidence
+    from (select m, n from jsonb_array_elements(p_messages) with ordinality x (m, n) where jsonb_typeof(m) = 'object' order by n desc limit 100) t;
   end if;
   insert into public.reports (reporter_id, reported_id, reporter_name, reported_name, conversation_id, session_mode, category, details, evidence)
   values (auth.uid(), v_peer, v_me, v_them, p_conversation,
@@ -709,6 +635,18 @@ language sql stable security definer set search_path = '' as $$
       else (select coalesce(jsonb_agg(permission), '[]') from public.admin_role_permissions where role = r.role) end)
   from public.admin_roles r where r.user_id = auth.uid() and private.staff_role() is not null $$;
 
+-- Totals per country. No function returns the country of a single person.
+create or replace function private.live_countries() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(x order by x.online desc, x.country), '[]') from (
+    select coalesce(p.country, 'XX') as country, count(*) as online,
+      count(*) filter (where s.mode = 'video') as video, count(*) filter (where s.mode = 'text') as text, count(q.user_id) as waiting
+    from public.user_presence p
+    left join public.active_session_members m on m.user_id = p.user_id
+    left join public.video_sessions s on s.id = m.session_id
+    left join public.video_queue q on q.user_id = p.user_id
+    where p.last_seen_at > now() - interval '75 seconds' group by 1) x $$;
+
 create or replace function public.admin_stats() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -722,7 +660,9 @@ begin
     'waiting', (select count(*) from public.video_queue),
     'video_total', (select count(*) from public.video_sessions where mode = 'video'),
     'text_total', (select count(*) from public.video_sessions where mode = 'text'),
-    'messages', (select count(*) from public.messages),
+    'video_people', (select count(*) from public.active_session_members m join public.video_sessions s on s.id = m.session_id where s.mode = 'video'),
+    'text_people', (select count(*) from public.active_session_members m join public.video_sessions s on s.id = m.session_id where s.mode = 'text'),
+    'live_countries', private.live_countries(),
     'reports', (select count(*) from public.reports),
     'reports_open', (select count(*) from public.reports where status in ('open', 'reviewing')),
     'banned', (select count(*) from public.profiles where status = 'banned'),
@@ -911,6 +851,14 @@ begin
   perform private.audit('setting.update', 'setting', p_key, case when s.kind = 'ice' then '{}' else jsonb_build_object('from', s.value, 'to', p_value) end);
 end $$;
 
+create or replace function public.admin_log_brand(p_slot text, p_action text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_perm('settings.manage');
+  if p_slot not in ('icon', 'logo', 'share') or p_action not in ('replace', 'restore') then perform private.fail('INVALID_REQUEST'); end if;
+  perform private.audit('brand.' || p_action, 'brand', p_slot);
+end $$;
+
 -- ── Countries ──
 create or replace function public.admin_countries() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -1069,7 +1017,7 @@ create or replace function private.housekeeping() returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.sweep();
-  delete from public.conversations c where not saved and created_at < now() - make_interval(days => private.num('message_retention_days'))
+  delete from public.conversations c where created_at < now() - make_interval(days => private.num('match_record_days'))
     and not exists (select 1 from public.active_session_members a join public.video_sessions s on s.id = a.session_id where s.conversation_id = c.id);
   delete from public.notifications where created_at < now() - interval '90 days';
   delete from private.rate_limits where window_start < now() - interval '1 day';

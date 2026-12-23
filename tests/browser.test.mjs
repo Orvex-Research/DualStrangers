@@ -32,7 +32,7 @@ after(async () => { await browser?.close(); server?.closeAllConnections(); serve
 
 test('public pages load with no errors, and 404 works', async () => {
   const p = await person();
-  for (const [u, h1] of [['/', /never have met/], ['/safety/', /Safety/], ['/privacy/', /Privacy/], ['/terms/', /Terms/], ['/video/', /Random video/], ['/text/', /Random text/], ['/messages/', /Messages/], ['/profile/', /Your profile/], ['/support/', /support/]]) {
+  for (const [u, h1] of [['/', /Meet someone new/], ['/safety/', /Safety/], ['/privacy/', /Privacy/], ['/terms/', /Terms/], ['/video/', /Random video/], ['/text/', /Random text/], ['/profile/', /Your profile/], ['/support/', /support/]]) {
     await p.goto(BASE + u); await p.locator('h1', { hasText: h1 }).first().waitFor(); await shot(p, 'page' + u.replaceAll('/', '_'));
   }
   assert.equal((await p.goto(BASE + '/nope')).status(), 404);
@@ -49,37 +49,42 @@ test('video: match, two-way media, chat, mute, next, stop', async () => {
   assert.equal(await a.locator('.peer-card strong').textContent(), 'Bob <b>');
   await a.fill('.message-input', '<img src=x onerror=alert(1)>'); await a.keyboard.press('Enter');
   await b.locator('.chat-toggle .badge').waitFor(); await b.getByRole('button', { name: 'Chat' }).first().click();
-  await b.locator('.theirs p', { hasText: 'onerror' }).waitFor(); await a.locator('.tick', { hasText: 'Read' }).waitFor(); await shot(b, 'mobile-chat');
+  await b.locator('.theirs p', { hasText: 'onerror' }).waitFor(); await a.locator('.tick', { hasText: 'Read' }).waitFor(); await b.waitForTimeout(400); await shot(b, 'mobile-chat');
   await b.getByRole('button', { name: 'Close chat' }).click(); await shot(a, 'connected'); await shot(b, 'mobile-connected');
   await a.getByRole('button', { name: 'Camera off' }).click(); await b.locator('.peer-note', { hasText: 'Camera off' }).waitFor();
   await a.getByRole('button', { name: 'Next' }).click(); await phase(a, 'searching'); await phase(b, 'searching');
   await a.waitForTimeout(3500); assert.equal(await a.evaluate(() => document.body.dataset.phase), 'searching', 'a skipped pair is not matched again');
   const c = await person(); await c.goto(BASE + '/video/'); await onboard(c, 'Cid', 'male');
   await phase(c, 'connected'); await Promise.any([a, b].map(p => phase(p, 'connected')));
-  await c.getByRole('button', { name: 'Stop' }).click(); await phase(c, 'idle');
+  await c.getByRole('button', { name: 'End', exact: true }).click(); await phase(c, 'idle');
   assert.equal(await c.evaluate(() => document.querySelector('video.local').srcObject), null, 'the camera is released');
   await Promise.all([a, b, c].map(p => p.context().close()));
   sql(`delete from public.video_queue`);
 });
 
-test('text: both save the chat and continue in Messages; closing the tab ends a session', async () => {
-  const [a, b] = [await person(), await person()]; await Promise.all([a, b].map(p => p.goto(BASE + '/text/')));
+test('text: goes browser to browser, is cleared for the next stranger, and can be attached to a report', async () => {
+  const [a, b] = [await person(), await person()], requests = []; await Promise.all([a, b].map(p => p.goto(BASE + '/text/')));
+  for (const p of [a, b]) { p.on('request', r => requests.push(r.url() + (r.postData() ?? ''))); p.on('websocket', w => w.on('framesent', f => requests.push(String(f.payload)))); }
   await onboard(a, 'Dee', 'female'); await onboard(b, 'Eli', 'male'); await Promise.all([phase(a, 'connected'), phase(b, 'connected')]);
-  await a.fill('.message-input', 'hello there'); await a.keyboard.press('Enter'); await b.locator('.theirs p', { hasText: 'hello there' }).waitFor();
-  await b.fill('.message-input', 'x'); await a.locator('.typing').waitFor(); await shot(a, 'text');
-  for (const p of [a, b]) await p.getByRole('button', { name: 'Stay in touch' }).click();
-  await a.goto(BASE + '/messages/'); await phase(b, 'ended');
-  assert.match(sql(`select end_reason from public.video_sessions where mode='text' order by created_at desc limit 1`), /end/);
-  await a.locator('.convos button').first().click(); await a.locator('.mine p', { hasText: 'hello there' }).waitFor();
-  await a.fill('.message-input', 'still here'); await a.keyboard.press('Enter'); await shot(a, 'messages');
-  await b.locator('.theirs p', { hasText: 'still here' }).waitFor();
-  await b.getByRole('button', { name: 'Report' }).click(); await b.selectOption('#r-cat', 'scam'); await b.check('#r-attach'); await shot(b, 'report'); await b.getByRole('button', { name: 'Send report' }).click();
-  await b.locator('.toast', { hasText: 'Report sent' }).waitFor();
-  await Promise.all([a, b].map(p => p.context().close()));
+  await a.fill('.message-input', 'secret-pineapple'); await a.keyboard.press('Enter'); await b.locator('.theirs p', { hasText: 'secret-pineapple' }).waitFor();
+  await b.fill('.message-input', 'x'); await a.locator('.typing').waitFor(); await b.waitForTimeout(300); await shot(a, 'text');
+  await b.keyboard.press('Enter'); await a.locator('.theirs p', { hasText: 'x' }).waitFor();
+  assert.ok(requests.length > 5 && !requests.some(r => r.includes('pineapple')), 'the text never reaches a server');
+  assert.equal(await a.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes('pineapple')), false, 'nor browser storage');
+  await a.getByRole('button', { name: 'Next' }).click(); await b.locator('.hint', { hasText: 'has ended' }).waitFor();
+  assert.equal(await b.evaluate(() => document.body.dataset.phase), 'ended', 'text chat waits, so the last chat can still be reported');
+  const c = await person(); await c.goto(BASE + '/text/'); await onboard(c, 'Fin', 'male'); await phase(c, 'connected'); const other = await Promise.any([a, b].map(p => phase(p, 'connected').then(() => p)));
+  assert.equal(await other.locator('.bubbles', { hasText: 'pineapple' }).count(), 0, 'cleared for the new stranger');
+  await c.fill('.message-input', 'buy my coins'); await c.keyboard.press('Enter'); await other.locator('.theirs p', { hasText: 'coins' }).waitFor();
+  await other.getByRole('button', { name: 'Report' }).click(); await other.selectOption('#r-cat', 'scam'); await other.check('#r-attach'); await shot(other, 'report'); await other.getByRole('button', { name: 'Send report' }).click(); await other.locator('.toast', { hasText: 'Report sent' }).waitFor();
+  assert.match(sql(`select evidence::text from public.reports order by id desc limit 1`), /buy my coins/);
+  await a.close(); await b.close(); await c.close();
+  for (let i = 0; i < 20 && sql(`select count(*) from public.active_session_members`) !== '0'; i++) await new Promise(r => setTimeout(r, 200));
+  assert.equal(sql(`select count(*) from public.active_session_members`), '0', 'closing the tab ends the session');
 });
 
 test('profile: photo upload, under-18 refusal, deletion', async () => {
-  const p = await person(); await p.goto(BASE + '/text/'); await onboard(p, 'Fay', 'female'); await phase(p, 'searching'); await p.getByRole('button', { name: 'Stop' }).click(); await phase(p, 'idle');
+  const p = await person(); await p.goto(BASE + '/text/'); await onboard(p, 'Fay', 'female'); await phase(p, 'searching'); await p.getByRole('button', { name: 'End', exact: true }).click(); await phase(p, 'idle');
   await p.goto(BASE + '/profile/'); await p.locator('#p-name').waitFor(); const id = await p.locator('main code').textContent();
   const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 500; c.height = 300; c.getContext('2d').fillRect(0, 0, 500, 300); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
   await p.setInputFiles('#p-photo', { name: 'me.png', mimeType: 'image/png', buffer: png }); await p.locator('.photo img.avatar').waitFor();
@@ -95,10 +100,14 @@ test('admin: locked out without a role, every page works, support with consent a
   await a.goto(BASE + '/admin/users/'); await a.waitForURL(/admin\/login/); await shot(a, 'admin-login');
   await a.fill('#email', 'owner@example.test'); await a.fill('#password', 'wrong-one'); await a.getByRole('button', { name: 'Sign in' }).click(); await a.locator('.toast.bad').waitFor();
   await a.fill('#password', 'correct-horse-9'); await a.getByRole('button', { name: 'Sign in' }).click(); await a.waitForURL(/admin\/users/); await a.getByRole('button', { name: 'Gil' }).waitFor();
-  for (const u of ['', 'matching/', 'countries/', 'reports/', 'roles/', 'logs/', 'settings/', 'support/', 'users/', 'live/']) { await a.goto(BASE + '/admin/' + u); await a.locator('main .panel').first().waitFor(); await a.waitForTimeout(400); assert.equal(await a.locator('.fresh', { hasText: 'failed' }).count(), 0, u); await shot(a, 'admin_' + u.replace('/', '')); }
+  for (const u of ['', 'matching/', 'countries/', 'reports/', 'roles/', 'logs/', 'settings/', 'support/', 'users/', 'branding/', 'live/']) { await a.goto(BASE + '/admin/' + u); await a.locator('main .panel').first().waitFor(); await a.waitForTimeout(400); assert.equal(await a.locator('.fresh', { hasText: 'failed' }).count(), 0, u); await shot(a, 'admin_' + u.replace('/', '')); }
+  await a.goto(BASE + '/admin/branding/'); const red = Buffer.from(await a.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 600, 600); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+  const was = (await (await fetch(BASE + '/brand/icon')).arrayBuffer()).byteLength; await a.setInputFiles('#file-icon', { name: 'i.png', mimeType: 'image/png', buffer: red }); await a.locator('.toast', { hasText: 'App icon changed' }).waitFor();
+  assert.notEqual((await (await fetch(BASE + '/brand/icon?v=2')).arrayBuffer()).byteLength, was, 'visitors get the new icon');
+  await a.getByRole('button', { name: 'Restore original' }).first().click(); await a.locator('.toast', { hasText: 'Original restored' }).waitFor(); assert.equal((await (await fetch(BASE + '/brand/icon?v=3')).arrayBuffer()).byteLength, was); await a.goto(BASE + '/admin/live/');
   await a.locator('tr', { hasText: 'Gil' }).getByRole('button', { name: 'Invite to support' }).click(); await a.fill('#i-message', 'Hi, this is Olive.'); await a.getByRole('button', { name: 'Send invitation' }).click();
   await g.locator('.official', { hasText: 'Olive' }).waitFor(); assert.equal(await g.evaluate(() => document.body.dataset.phase), 'searching', 'the visitor is not interrupted'); await shot(g, 'invite');
-  await g.getByRole('button', { name: 'Stop' }).click(); await phase(g, 'idle'); await g.getByRole('button', { name: 'Accept' }).click(); await g.locator('.staff', { hasText: 'DualStrangers staff' }).waitFor();
+  await g.getByRole('button', { name: 'End', exact: true }).click(); await phase(g, 'idle'); await g.getByRole('button', { name: 'Accept' }).click(); await g.locator('.staff', { hasText: 'DualStrangers staff' }).waitFor();
   await a.goto(BASE + '/admin/support/'); await a.locator('.desk li button').first().click(); await a.fill('.message-input', 'How can I help?'); await a.keyboard.press('Enter'); await g.locator('.theirs', { hasText: 'How can I help?' }).waitFor();
   await g.fill('.message-input', 'My camera'); await g.keyboard.press('Enter'); await a.locator('.theirs', { hasText: 'My camera' }).waitFor();
   await a.getByRole('button', { name: 'Invite to video' }).click(); await g.locator('.consent').waitFor(); await shot(g, 'consent'); assert.equal(await g.locator('.support-call').count(), 0);
@@ -118,9 +127,26 @@ test('blocked country sees only a notice', async () => {
   sql(`update public.platform_settings set value='false' where key='country_blocking_enabled'; delete from public.country_blocks`); await p.context().close();
 });
 
+test('configuration: secrets are refused, a missing setup is explained', async () => {
+  const { onRequestGet } = await import('../functions/config.js.js'), get = async env => (await onRequestGet({ env })).text();
+  const jwt = role => 'x.' + btoa(JSON.stringify({ role })) + '.y';
+  for (const key of ['sb_secret_abc', jwt('service_role')]) { const t = await get({ SUPABASE_URL: 'https://a.supabase.co', SUPABASE_PUBLISHABLE_KEY: key }); assert.ok(t.includes('problem') && !t.includes(key)); }
+  assert.ok(!(await get({ SUPABASE_URL: 'https://a.supabase.co', SUPABASE_PUBLISHABLE_KEY: jwt('anon') })).includes('problem')); assert.ok((await get({})).includes('problem'));
+});
+
+test('search engines: unique titles, canonical links, valid structured data, no blocked pages', async () => {
+  const seen = new Set(), map = await (await fetch(BASE + '/sitemap.xml')).text();
+  for (const [, path] of map.matchAll(/<loc>https:\/\/dualstrangers\.cv(\/[^<]*)</g)) {
+    const r = await fetch(BASE + path), t = await r.text(), title = t.match(/<title>(.*?)</)[1], desc = t.match(/name="description" content="(.*?)"/)[1];
+    assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 165, `${path} ${desc.length}`);
+    assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
+  }
+  assert.equal(seen.size, 7); assert.match((await fetch(BASE + '/brand/share')).headers.get('content-type'), /png/);
+});
+
 test('CAPTCHA: with a site key, guests and staff both send a token (Turnstile itself is simulated)', async () => {
   const p = await person(), sent = [];
-  await p.route('**/config.js', async r => { const x = await r.fetch(); return r.fulfill({ response: x, body: (await x.text()).replace("turnstileSiteKey: ''", "turnstileSiteKey: 'k'") }); });
+  await p.route('**/config.js', async r => { const x = await r.fetch(); return r.fulfill({ response: x, body: (await x.text()).replace('"turnstileSiteKey":""', '"turnstileSiteKey":"k"') }); });
   await p.route('https://challenges.cloudflare.com/**', r => r.fulfill({ contentType: 'text/javascript', body: 'window.turnstile = { render: (e, o) => setTimeout(() => o.callback("tok"), 50) }' }));
   p.on('request', r => /auth\/v1\/(signup|token)/.test(r.url()) && r.method() === 'POST' && sent.push(r.postDataJSON().gotrue_meta_security?.captcha_token));
   await p.goto(BASE + '/text/'); await p.getByRole('button', { name: 'Start', exact: true }).waitFor();

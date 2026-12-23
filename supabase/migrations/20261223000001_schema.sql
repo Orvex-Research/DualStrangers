@@ -33,7 +33,7 @@ create table if not exists public.platform_settings (
   updated_by uuid
 );
 insert into public.platform_settings (key, value, kind, min_value, max_value, is_public, section, label, help, sort_order) values
-  ('maintenance_mode', 'false', 'bool', null, null, true, 'platform', 'Maintenance mode', 'Stops new matches and messages for everyone except staff.', 10),
+  ('maintenance_mode', 'false', 'bool', null, null, true, 'platform', 'Maintenance mode', 'Stops new matches for everyone except staff.', 10),
   ('video_enabled', 'true', 'bool', null, null, true, 'platform', 'Random video chat', 'Allow people to search for a video stranger.', 20),
   ('text_enabled', 'true', 'bool', null, null, true, 'platform', 'Random text chat', 'Allow people to search for a text stranger.', 30),
   ('support_enabled', 'true', 'bool', null, null, true, 'platform', 'Support requests', 'Allow people to open support requests.', 40),
@@ -48,7 +48,7 @@ insert into public.platform_settings (key, value, kind, min_value, max_value, is
   ('block_unknown_country', 'false', 'bool', null, null, false, 'country', 'Also block unknown countries', 'Refuse access when the country cannot be determined, including Tor.', 20),
   ('auto_suspend_reports', '5', 'int', 0, 100, false, 'safety', 'Auto-suspend after reports', 'Different people reporting one account within 24 hours before it is suspended for review. 0 turns it off.', 10),
   ('auto_suspend_hours', '24', 'int', 1, 720, false, 'safety', 'Auto-suspension length (hours)', '', 20),
-  ('message_retention_days', '30', 'int', 1, 3650, true, 'safety', 'Message retention (days)', 'Chats that were not saved by both people are deleted after this.', 30),
+  ('match_record_days', '7', 'int', 1, 90, true, 'safety', 'Match record retention (days)', 'How long we remember that two people were matched, so that they can still report or block each other. Chat text is never stored.', 30),
   ('inactive_guest_days', '90', 'int', 7, 3650, true, 'safety', 'Inactive guest removal (days)', 'Guest accounts unused for this long are deleted. Banned guests, and guests with an uploaded photo, are kept.', 40),
   ('ice_servers', '[{"urls":["stun:stun.cloudflare.com:3478","stun:stun.l.google.com:19302"]}]', 'ice', null, null, false, 'network', 'ICE servers', 'JSON list of STUN/TURN servers. Any TURN password here is visible to people in a call.', 10),
   ('turn_edge_function', 'false', 'bool', null, null, false, 'network', 'Short-lived TURN credentials', 'Ask the turn-credentials Edge Function for Cloudflare TURN credentials. Deploy the function first.', 20),
@@ -89,7 +89,8 @@ create table if not exists public.user_preferences (
 -- Kept apart from profiles: it changes every few seconds.
 create table if not exists public.user_presence (
   user_id      uuid primary key references public.profiles (id) on delete cascade,
-  last_seen_at timestamptz not null default now()
+  last_seen_at timestamptz not null default now(),
+  country      text                               -- for staff totals; never shown to other visitors
 );
 create index if not exists user_presence_seen_idx on public.user_presence (last_seen_at desc);
 
@@ -102,36 +103,22 @@ create table if not exists public.blocks (
 );
 create index if not exists blocks_reverse_idx on public.blocks (blocked_id);
 
--- ───────────────────────── Private chat ─────────────────────────
+-- ───────────────────────── Who met whom ─────────────────────────
+-- Chat text travels directly between the two browsers and is never sent here.
+-- These rows only remember the pair, so that a report or block reaches the right person.
 
 create table if not exists public.conversations (
-  id              uuid primary key default gen_random_uuid(),
-  saved           boolean not null default false, -- both people chose to stay in touch
-  closed          boolean not null default false, -- read-only
-  created_at      timestamptz not null default now(),
-  last_message_at timestamptz
+  id         uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now()
 );
-create index if not exists conversations_retention_idx on public.conversations (created_at) where not saved;
+create index if not exists conversations_created_idx on public.conversations (created_at);
 
 create table if not exists public.conversation_members (
   conversation_id uuid not null references public.conversations (id) on delete cascade,
   user_id         uuid not null references public.profiles (id) on delete cascade,
-  wants_to_keep   boolean not null default false,
-  last_read_at    timestamptz not null default now(),
-  cleared_at      timestamptz,                    -- "delete for me": older messages are hidden
   primary key (conversation_id, user_id)
 );
 create index if not exists conversation_members_user_idx on public.conversation_members (user_id);
-
-create table if not exists public.messages (
-  id              bigint generated always as identity primary key,
-  conversation_id uuid not null references public.conversations (id) on delete cascade,
-  sender_id       uuid not null references public.profiles (id) on delete cascade,
-  body            text not null check (char_length(body) between 1 and 1000),
-  created_at      timestamptz not null default now()
-);
-create index if not exists messages_conversation_idx on public.messages (conversation_id, id desc);
-create index if not exists messages_sender_idx on public.messages (sender_id);
 
 -- ───────────────────────── Matching and calls ─────────────────────────
 
@@ -186,7 +173,7 @@ create table if not exists public.reports (
   session_mode    text,
   category        text not null check (category in ('underage', 'nudity', 'harassment', 'hate', 'violence', 'scam', 'impersonation', 'other')),
   details         text not null default '' check (char_length(details) <= 1000),
-  evidence        jsonb,                          -- chat copy, only when the reporter attached it
+  evidence        jsonb,                          -- the reporter's own copy of the chat, if they attached it
   status          text not null default 'open' check (status in ('open', 'reviewing', 'resolved', 'dismissed')),
   staff_note      text check (char_length(staff_note) <= 1000),
   handled_by      uuid,
@@ -200,7 +187,7 @@ create index if not exists reports_reporter_idx on public.reports (reporter_id);
 create table if not exists public.notifications (
   id         bigint generated always as identity primary key,
   user_id    uuid not null references public.profiles (id) on delete cascade,
-  kind       text not null check (kind in ('support', 'account', 'chat')),
+  kind       text not null check (kind in ('support', 'account')),
   title      text not null,
   body       text not null default '',
   link       text,

@@ -1,44 +1,42 @@
-// A private conversation thread, used in the live room and on the Messages page.
-import { h, icon, act, time, toast, toError } from './lib.js';
-import { sb, rpc, on, state } from './api.js';
+// The chat with the current stranger. Messages go straight to their browser and are
+// kept only in this page's memory: gone when a new stranger arrives or the page closes.
+import { h, icon, act, time, toast } from './lib.js';
 
+const MAX = 1000, clean = t => String(t).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim().slice(0, MAX);
 export class Thread {
-  constructor({ ontyping } = {}) {
-    this.seen = new Set(); this.id = null; this.ontyping = ontyping;
+  constructor() {
+    this.history = []; this.link = null; this.sent = []; this.got = []; this.visible = true;
     this.list = h('ol.bubbles', { 'aria-live': 'polite', 'aria-label': 'Messages' });
-    this.input = h('input.message-input', { type: 'text', maxlength: 1000, placeholder: 'Write a message', 'aria-label': 'Message', autocomplete: 'off', oninput: () => { const n = Date.now(); if (n - (this.typed ?? 0) > 2000) { this.typed = n; this.ontyping?.(); } } });
-    this.form = h('form.composer', { onsubmit: act(() => this.send()) }, this.input, h('button.primary.square', { type: 'submit', 'aria-label': 'Send' }, icon('send')));
-    this.hint = h('p.hint', { hidden: true });
-    this.el = h('div.thread', this.list, this.hint, this.form);
-    on('message', m => m.conversation_id === this.id && (this.push(m), this.read(), this.onincoming?.()));
-    on('read', r => { if (r.conversation_id === this.id) { this.readAt = r.at; this.receipts(); } });
-    on('resync', () => this.id && this.load().catch(() => {}));
+    this.input = h('input.message-input', { type: 'text', maxlength: MAX, placeholder: 'Message', 'aria-label': 'Message', autocomplete: 'off', oninput: () => { const n = Date.now(); if (n - (this.typed ?? 0) > 2000) { this.typed = n; this.link?.tell({ t: 'typing' }); } } });
+    this.button = h('button.primary.round', { type: 'submit', 'aria-label': 'Send' }, icon('up'));
+    this.form = h('form.composer', { onsubmit: act(() => this.send()) }, this.input, this.button);
+    this.hint = h('p.hint', { hidden: true }); this.el = h('div.thread', this.list, this.hint, this.form);
+    document.addEventListener('visibilitychange', () => this.read());
   }
-  async open(id, { closed = false, readAt = null } = {}) {
-    this.id = id; this.readAt = readAt; this.seen.clear(); this.list.replaceChildren(); this.setClosed(closed); this.showTyping(false);
-    if (id) await this.load();
+  clear() { this.history = []; this.sent = []; this.got = []; this.list.replaceChildren(); this.showTyping(false); this.link = null; }
+  open(link) { this.link = link; this.form.hidden = false; this.input.disabled = false; this.hint.hidden = true; }
+  close(text) { this.link = null; this.showTyping(false); this.form.hidden = this.input.disabled = true; this.hint.textContent = text; this.hint.hidden = !text; }
+  // The other browser is not trusted: size, rate and shape are checked here.
+  receive(raw) {
+    if (typeof raw !== 'string' || raw.length > 5000) return; let m; try { m = JSON.parse(raw); } catch { return; }
+    if (m?.t === 'typing') return this.showTyping(true);
+    if (m?.t === 'read') return this.list.querySelectorAll('.mine .tick').forEach(x => { x.textContent = 'Read'; });
+    if (m?.t !== 'msg' || !clean(m.body)) return;
+    const n = Date.now(); this.got = this.got.filter(x => n - x < 10000); if (this.got.push(n) > 20) return;
+    this.push(false, clean(m.body)); this.onincoming?.(); this.read();
   }
-  setClosed(closed, text = 'This chat has ended.') { this.form.hidden = closed; this.input.disabled = closed; if (closed) { this.hint.textContent = text; this.hint.hidden = false; } else this.hint.hidden = true; }
-  async load() {
-    const id = this.id, { data, error } = await sb.from('messages').select('id, conversation_id, sender_id, body, created_at').eq('conversation_id', id).order('id', { ascending: false }).limit(200);
-    if (error) throw toError(error);
-    if (id === this.id) { data.reverse().forEach(m => this.push(m)); if (data.length) this.read(); }
-  }
-  push(m) {
-    if (this.seen.has(m.id)) return; this.seen.add(m.id);
-    const mine = m.sender_id === state.me.id;
-    this.list.append(h('li', { class: mine ? 'mine' : 'theirs', 'data-at': m.created_at }, h('p', m.body), h('small', time(m.created_at), mine && h('span.tick'))));
-    this.list.scrollTop = this.list.scrollHeight; if (!mine) this.showTyping(false); this.receipts();
-  }
-  note(text) { this.list.append(h('li.note', text)); this.list.scrollTop = this.list.scrollHeight; }
-  receipts() { for (const li of this.list.querySelectorAll('.mine')) li.querySelector('.tick').textContent = this.readAt && li.dataset.at <= this.readAt ? ' · Read' : ''; }
-  read() { if (document.visibilityState === 'visible' && !this.muted) rpc('mark_read', { p_conversation: this.id }).catch(() => {}); }
   async send() {
-    const body = this.input.value.trim(); if (!body || !this.id) return;
-    this.input.value = '';
-    try { this.push(await rpc('send_message', { p_conversation: this.id, p_body: body })); }
-    catch (e) { this.input.value = body; if (e.code === 'CHAT_CLOSED') this.setClosed(true); toast(e.message, 'bad'); }
-    this.input.focus();
+    const body = clean(this.input.value); if (!body) return;
+    const n = Date.now(); this.sent = this.sent.filter(x => n - x < 10000); if (this.sent.length >= 12) return toast('That was a bit fast. Wait a moment and try again.', 'bad');
+    if (!this.link?.tell({ t: 'msg', body })) return toast('Not connected right now. Try again in a moment.', 'bad');
+    this.sent.push(n); this.input.value = ''; this.push(true, body); this.input.focus();
   }
-  showTyping(v) { clearTimeout(this.typingTimer); this.list.querySelector('.typing')?.remove(); if (v) { this.list.append(h('li.theirs.typing', h('p', 'Typing…'))); this.list.scrollTop = this.list.scrollHeight; this.typingTimer = setTimeout(() => this.showTyping(false), 3500); } }
+  push(mine, body) {
+    const at = new Date().toISOString(); this.history.push({ mine, body, at }); if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
+    this.showTyping(false); this.list.append(h('li', { class: mine ? 'mine' : 'theirs' }, h('p', body), h('small', time(at), mine && [' ', h('span.tick')]))); this.end();
+  }
+  note(text) { this.list.append(h('li.note', text)); this.end(); }
+  end() { this.list.scrollTop = this.list.scrollHeight; }
+  read() { if (this.visible && document.visibilityState === 'visible' && this.history.at(-1)?.mine === false) this.link?.tell({ t: 'read' }); }
+  showTyping(v) { clearTimeout(this.timer); this.list.querySelector('.typing')?.remove(); if (v) { this.list.append(h('li.theirs.typing', { 'aria-label': 'Typing' }, h('p', h('i'), h('i'), h('i')))); this.end(); this.timer = setTimeout(() => this.showTyping(false), 3500); } }
 }

@@ -1,5 +1,5 @@
 // Guest session, RPC calls and the visitor's private realtime channel.
-import config from './config.js';
+import config from '/config.js';
 import { AppError, toError, h } from './lib.js';
 import { captchaOptions } from './captcha.js';
 
@@ -22,7 +22,10 @@ export const beacon = (name, args) => token && fetch(`${config.url}/rest/v1/rpc/
 export const avatarUrl = path => path ? sb.storage.from('avatars').getPublicUrl(path).data.publicUrl : null;
 export const prefs = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('ds-pref-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('ds-pref-' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
-export async function boot() { return state.boot ??= await rpc('bootstrap'); }
+export async function boot() {
+  if (config.problem) { console.error(config.problem); throw new AppError('NOT_CONFIGURED', 'This site is still being set up. Please come back soon.'); }
+  return state.boot ??= await rpc('bootstrap');
+}
 export async function hasSession() { return !!(await sb.auth.getSession()).data.session; }
 
 let entering;

@@ -9,7 +9,7 @@ page({ identity: 'any', async render(main) {
     ok ? h('section.card', profileForm({ first: !me.onboarded, onsaved: () => { toast('Profile saved.'); if (!me.onboarded) location.reload(); } })) : h('section.card', h('h2', me.status === 'banned' ? 'This account is banned' : 'This account is suspended'), h('p', me.status_reason), h('a.button.primary', { href: '/support/' }, 'Contact support')),
     h('section.card', h('h2', 'Guest account'), h('p', 'This account lives in this browser. If you clear your browser data or switch devices, you start again as a new guest.'), h('p', 'Your ID, in case support asks for it:'), h('code', me.id)),
     h('section.card', h('h2', 'Blocked people'), listBlocks),
-    h('section.card', h('h2', 'Delete account'), h('p', 'Removes your profile, photo, messages and preferences for good. Reports about you or by you are kept without your account ID.'), h('button.danger', { type: 'button', onclick: confirmDelete }, 'Delete my account'))));
+    h('section.card', h('h2', 'Delete account'), h('p', 'Removes your profile, photo, support messages and preferences for good. Reports about you or by you are kept without your account ID.'), h('button.danger', { type: 'button', onclick: confirmDelete }, 'Delete my account'))));
 } });
 function confirmDelete() {
   const input = h('input#del', { autocomplete: 'off' });

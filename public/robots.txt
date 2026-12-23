@@ -1,6 +1,5 @@
 User-agent: *
 Disallow: /admin/
-Disallow: /messages/
 Disallow: /profile/
 
 Sitemap: https://dualstrangers.cv/sitemap.xml

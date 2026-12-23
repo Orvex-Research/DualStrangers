@@ -1,10 +1,10 @@
-// One WebRTC call between two people. Supabase Realtime carries only the
-// signalling below; audio and video never pass through Supabase.
+// One direct connection between two people: audio and video (if there is a stream)
+// and a data channel for chat. Supabase Realtime carries only the signalling below.
 const CONNECT_TIMEOUT = 25000, MAX_RESTARTS = 3;
 
 export class Call {
-  constructor({ client, topic, caller, ice, stream, onstate, onremote, onpeer }) {
-    Object.assign(this, { client, topic, caller, stream, ice, onstate, onremote, onpeer });
+  constructor({ client, topic, caller, ice, stream = null, onstate, onremote, onpeer, onchat, onopen }) {
+    Object.assign(this, { client, topic, caller, stream, ice, onstate, onremote, onpeer, onchat, onopen });
     this.pending = []; this.chain = Promise.resolve(); this.restarts = 0; this.closed = false; this.connected = false;
   }
 
@@ -17,7 +17,11 @@ export class Call {
     if (this.closed) return;
     const pc = this.pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: this.ice.relay_only ? 'relay' : 'all' });
     const remote = new MediaStream();
-    for (const t of this.stream.getTracks()) pc.addTrack(t, this.stream);
+    for (const t of this.stream?.getTracks() ?? []) pc.addTrack(t, this.stream);
+    if (this.onchat) { // negotiated: both sides open the same channel, no extra round trip
+      this.dc = pc.createDataChannel('chat', { negotiated: true, id: 0 });
+      this.dc.onopen = () => !this.closed && this.onopen?.(); this.dc.onmessage = e => !this.closed && this.onchat(e.data);
+    }
     pc.ontrack = e => { remote.addTrack(e.track); this.onremote(remote); };
     pc.onicecandidate = e => e.candidate && this.send('ice', e.candidate.toJSON());
     pc.onconnectionstatechange = () => this.watch();
@@ -31,6 +35,9 @@ export class Call {
   }
 
   send(kind, data) { if (!this.closed) this.channel?.send({ type: 'broadcast', event: 'signal', payload: { kind, data } }); }
+
+  // Sends to the other browser directly. Returns false if the channel is not open.
+  tell(data) { if (this.dc?.readyState !== 'open') return false; this.dc.send(JSON.stringify(data)); return true; }
 
   // Neither side knows when the other has joined the channel, so both say hello until answered.
   hello() { clearInterval(this.greeter); this.send('hello', false); if (!this.met) this.greeter = setInterval(() => this.send('hello', false), 1500); }
@@ -51,7 +58,7 @@ export class Call {
       const c = new RTCIceCandidate(data);
       if (pc.remoteDescription) await pc.addIceCandidate(c).catch(() => {}); else this.pending.push(c);
     } else if (kind === 'restart' && this.caller) await this.restart();
-    else if (kind === 'media' || kind === 'typing') this.onpeer?.(kind, data);
+    else if (kind === 'media') this.onpeer?.(kind, data);
   }
   async flush() { for (const c of this.pending.splice(0)) await this.pc.addIceCandidate(c).catch(() => {}); }
 
@@ -80,12 +87,13 @@ export class Call {
   async restart() { if (!this.closed && this.pc.signalingState === 'stable') await this.offer({ iceRestart: true }); }
   fail() { if (!this.closed) this.onstate('failed'); }
 
-  announce() { const on = k => this.stream.getTracks().some(t => t.kind === k && t.enabled); this.send('media', { audio: on('audio'), video: on('video') }); }
+  announce() { if (!this.stream) return; const on = k => this.stream?.getTracks().some(t => t.kind === k && t.enabled); this.send('media', { audio: on('audio'), video: on('video') }); }
   toggle(kind) { let v = false; for (const t of this.stream.getTracks()) if (t.kind === kind) v = t.enabled = !t.enabled; this.announce(); return v; }
 
   close() {
     if (this.closed) return; this.closed = true;
     clearInterval(this.greeter); clearTimeout(this.deadline); clearTimeout(this.wobble); clearTimeout(this.resend);
+    if (this.dc) this.dc.onopen = this.dc.onmessage = null;
     if (this.pc) { this.pc.ontrack = this.pc.onicecandidate = this.pc.onconnectionstatechange = null; this.pc.close(); }
     if (this.channel) this.client.removeChannel(this.channel);
   }

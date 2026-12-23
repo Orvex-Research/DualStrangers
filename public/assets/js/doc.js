@@ -1,4 +1,4 @@
-// Static pages: privacy, terms, safety.
+// Home, privacy, terms, safety and 404.
 import { state } from './api.js';
 import { page } from './layout.js';
 page({ render() {

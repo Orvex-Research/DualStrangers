@@ -6,10 +6,10 @@ Run against a complete local Supabase stack (Postgres 17, Auth, Realtime, Storag
 
 | Suite | Result | Covers |
 |---|---|---|
-| `backend.test.mjs` | 24 of 24 passed | Guest sign-in and validation, refused direct writes, every staff function refused to guests, preferences, 24 simultaneous searches, skip cooldown, blocks, switches, balance, chat privacy, rate limit, reports, bans, role limits, country blocking, support consent, private channels, photo storage, account deletion, retention |
-| `browser.test.mjs` | 8 of 8 passed | All public pages, 404, a real two-way WebRTC call (desktop and phone size), chat, read receipts, camera off, Next, Stop, saved chats, reports, photo upload, under-18 refusal, account deletion, every admin page, support text and video, ban, country notice, CAPTCHA token sent (simulated Turnstile), no console or CSP errors |
+| `backend.test.mjs` | 25 of 25 passed | Guest sign-in and validation, refused direct writes, every staff function refused to guests, preferences, 24 simultaneous searches, skip cooldown, blocks, switches, balance, no storage for chat text, live country totals, branding access, reports, bans, role limits, country blocking, support consent, private channels, photo storage, account deletion, retention |
+| `browser.test.mjs` | 10 of 10 passed | All public pages, 404, a real two-way WebRTC call (desktop and phone size), chat, read receipts, camera off, Next, End, text chat that never reaches a server and is cleared for the next stranger, reports, photo upload, under-18 refusal, account deletion, every admin page, replacing and restoring the icon, search engine markup, refusal of secret keys, support text and video, ban, country notice, CAPTCHA token sent (simulated Turnstile), no console or CSP errors |
 | Edge Function, by hand | Passed | Refuses no token, a bad token, and someone not in a call. Passes a caller who is in a call. |
-| Cloudflare `wrangler pages dev` | Passed | Admin routes, 404, redirects, security headers |
+| Cloudflare `wrangler pages dev` | Passed | Admin routes, 404, redirects, security headers, `/config.js` from environment variables, `/brand/` pictures |
 
 ## Not tested
 
@@ -18,6 +18,7 @@ Run against a complete local Supabase stack (Postgres 17, Auth, Realtime, Storag
 - Calls between two real networks, real cameras, Safari and Firefox.
 - Real TURN credentials from Cloudflare, and real Turnstile.
 - Load.
+- How Google indexes or ranks the site.
 
 ## Run them
 

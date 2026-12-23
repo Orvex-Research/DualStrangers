@@ -1,5 +1,5 @@
 // Admin shell. The server checks the role on every call; hiding menu items here is only for clarity.
-import config from '../config.js';
+import config from '/config.js';
 import { h, fill, $, icon, act, toError, toast, dialog, field, select, when } from '../lib.js';
 
 // Its own session, kept only until the tab closes, and separate from any guest session.
@@ -9,7 +9,7 @@ export const me = { permissions: [] };
 export const can = p => me.permissions.includes(p);
 export const ROLES = { owner: 'Owner Admin', super_admin: 'Super Admin', moderator: 'Moderator', support: 'Support Admin' };
 const NAV = [['/admin/', 'Dashboard', 'grid', 'live.view'], ['/admin/live/', 'Live Center', 'live', 'live.view'], ['/admin/users/', 'Users', 'user', 'users.view'], ['/admin/reports/', 'Reports', 'flag', 'reports.manage'], ['/admin/support/', 'Support inbox', 'text', 'support.handle'],
-  ['/admin/matching/', 'Gender and matching', 'match', 'matching.manage'], ['/admin/countries/', 'Country blocking', 'globe', 'countries.manage'], ['/admin/roles/', 'Admin roles', 'key', 'staff.assign'], ['/admin/logs/', 'Activity log', 'log', 'audit.view'], ['/admin/settings/', 'Settings', 'gear', 'settings.manage']];
+  ['/admin/matching/', 'Gender and matching', 'match', 'matching.manage'], ['/admin/countries/', 'Country blocking', 'globe', 'countries.manage'], ['/admin/roles/', 'Admin roles', 'key', 'staff.assign'], ['/admin/logs/', 'Activity log', 'log', 'audit.view'], ['/admin/branding/', 'Branding', 'photo', 'settings.manage'], ['/admin/settings/', 'Settings', 'gear', 'settings.manage']];
 
 export async function admin(title, permission, render) {
   const main = $('#main');
@@ -19,7 +19,7 @@ export async function admin(title, permission, render) {
     const who = await rpc('admin_me'); if (!who) { await sb.auth.signOut({ scope: 'local' }); return location.replace('/admin/login/?denied=1'); }
     Object.assign(me, who);
     const links = NAV.filter(n => can(n[3])).map(([href, label, ic]) => h('a', { href, 'aria-current': location.pathname === href ? 'page' : null, title: label }, icon(ic), h('span', label)));
-    document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', 'DualStrangers', h('small', 'Admin console')), links, h('div.who', me.display_name, h('small', ROLES[me.role])),
+    document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', h('img', { src: '/brand/icon', alt: '', width: 32, height: 32 }), h('div', 'DualStrangers', h('small', 'Admin console'))), links, h('div.who', me.display_name, h('small', ROLES[me.role])),
       h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '/admin/login/'; } }, icon('out'), h('span', 'Sign out'))));
     if (!can(permission)) return fill(main, h('h1', title), h('p', 'Your role does not include this page.'), links.length ? null : h('p', 'Ask an Owner to give your role some permissions.'));
     const head = h('div.head', h('h1', title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
@@ -27,7 +27,7 @@ export async function admin(title, permission, render) {
   } catch (e) { fill(main, h('h1', title), h('p', toError(e).message), h('button', { type: 'button', onclick: () => location.reload() }, 'Try again')); }
 }
 
-// Runs load() now, on every change to the given tables, and every 10 seconds
+// Runs load() now, on every change to the given tables, and every 5 seconds
 // (presence has no row events). Overlapping runs are merged.
 export async function live(tables, load) {
   let busy = false, again = false, t;
@@ -36,10 +36,12 @@ export async function live(tables, load) {
   await run();
   let ch = sb.channel('admin:live', { config: { private: true } });
   for (const table of tables) ch = ch.on('postgres_changes', { event: '*', schema: 'public', table }, soon);
-  ch.subscribe(); setInterval(() => document.visibilityState === 'visible' && run(), 10000);
+  ch.subscribe(); setInterval(() => document.visibilityState === 'visible' && run(), 5000);
   return run;
 }
 
+const regions = new Intl.DisplayNames(['en'], { type: 'region' });
+export const countryName = c => { if (!c || c === 'XX') return 'Unknown'; if (c === 'T1') return 'Tor network'; try { return regions.of(c); } catch { return c; } };
 export const statusPill = s => h('span.pill', { class: { active: 'ok', suspended: 'warn', banned: 'bad' }[s] ?? '' }, { active: 'Active', suspended: 'Suspended', banned: 'Banned', deleted: 'Deleted' }[s] ?? s);
 export const table = (heads, rows, empty) => rows.length ? h('div.scroll', h('table', h('thead', h('tr', heads.map(x => h('th', x)))), h('tbody', rows))) : h('p.none', empty);
 export const userLink = (id, name) => id ? h('button.link', { type: 'button', onclick: act(() => openUser(id)) }, name) : (name ?? 'Deleted user');

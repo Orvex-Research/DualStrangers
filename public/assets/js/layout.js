@@ -2,7 +2,6 @@
 import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num, AppError } from './lib.js';
 import { state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
 
-const NAV = [['/video/', 'Video', 'video'], ['/text/', 'Text', 'text'], ['/messages/', 'Messages', 'user'], ['/safety/', 'Safety', 'shield']];
 export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
 
 export function avatar(p, cls = '') {
@@ -12,23 +11,20 @@ export function avatar(p, cls = '') {
 
 // Every public page starts here. identity: true also signs the guest in.
 export async function page({ identity = false, footer = true, render } = {}) {
-  const here = location.pathname, badge = h('span.badge', { hidden: true }), bell = h('button.ghost.square.bell', { type: 'button', 'aria-label': 'Notifications', hidden: true, onclick: act(showNotifications) }, icon('bell'), h('span.badge', { hidden: true }));
+  const here = location.pathname, bell = h('button.ghost.square.bell', { type: 'button', 'aria-label': 'Notifications', hidden: true, onclick: act(showNotifications) }, icon('bell'), h('span.badge', { hidden: true }));
   const me = h('a.me', { href: '/profile/', 'aria-label': 'Your profile' }, avatar(null)), online = h('span.online', { hidden: true });
-  const links = NAV.map(([href, label, ic]) => h('a', { href, 'aria-current': here === href ? 'page' : null }, icon(ic), h('span', label), href === '/messages/' && badge));
-  document.body.prepend(h('a.skip', { href: '#main' }, 'Skip to content'),
-    h('header.top', h('a.brand', { href: '/' }, mark(), h('span', 'DualStrangers', h('small', '.cv'))), h('nav', { 'aria-label': 'Main' }, links), h('div.top-end', online, bell, me)));
-  if (footer) document.body.append(h('footer.foot', h('p', 'DualStrangers.cv is for adults aged 18 and over.'),
-    h('nav', { 'aria-label': 'Footer' }, [['/safety/', 'Safety guidelines'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/support/', 'Contact and support']].map(([a, b]) => h('a', { href: a }, b)))));
+  // The header and footer are plain HTML in every page, so they work before scripts load.
+  for (const a of document.querySelectorAll('.top nav a')) { a.prepend(icon(a.dataset.icon)); if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); }
+  $('.top').append(h('div.top-end', online, bell, me)); if (!footer) $('.foot')?.remove();
   on('me', p => { me.replaceChildren(avatar(p)); bell.hidden = false; });
   on('badges', b => {
-    badge.hidden = !b.messages; badge.textContent = b.messages > 99 ? '99+' : b.messages;
     const n = b.notifications + b.support, dot = $('.badge', bell); dot.hidden = !n; dot.textContent = n;
     if (b.invite) supportInvite(b.invite);
     if (b.support_video && here !== '/support/') supportBanner('video', 'An official DualStrangers admin has invited you to a video support call.', [h('a.button.primary', { href: '/support/' }, 'Open support')]);
   });
   on('support_invite', supportInvite);
   on('notification', n => { toast(n.title); refreshBadges(); });
-  on('message', () => refreshBadges()); on('support', () => refreshBadges());
+  on('support', () => refreshBadges());
   on('account', a => { if (a.status !== 'active') location.reload(); });
 
   const main = $('#main');
@@ -96,13 +92,13 @@ export const ensureProfile = () => state.me.onboarded ? Promise.resolve(true) : 
 export function seekPicker(value, onchange) {
   const s = state.boot.settings, options = [...(s.any_matching_enabled ? [['any', 'Anyone']] : []), ...state.boot.genders.filter(g => g.seek).map(g => [g.code, g.label])];
   if (!options.some(o => o[0] === value)) { value = options[0]?.[0]; onchange(value); }
-  return h('fieldset.segments', h('legend', 'I want to meet'), options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l))));
+  return h('fieldset.segments', h('legend', 'I want to meet'), h('div', options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l)))));
 }
 
 const REASONS = [['underage', 'They may be under 18'], ['nudity', 'Nudity or sexual content'], ['harassment', 'Harassment or bullying'], ['hate', 'Hate or discrimination'], ['violence', 'Violence or threats'], ['scam', 'Scam or spam'], ['impersonation', 'Pretending to be someone'], ['other', 'Something else']];
-export function reportDialog(conversation, name, done) {
+export function reportDialog(conversation, name, history, done) {
   const cat = select(REASONS, 'harassment', { id: 'r-cat' }), details = h('textarea#r-details', { rows: 3, maxlength: 1000 }), attach = h('input#r-attach', { type: 'checkbox' }), block = h('input#r-block', { type: 'checkbox', checked: true });
   dialog({ title: `Report ${name}`, body: h('div.form', field('What happened?', cat), field('Details', details, 'Optional'),
-    h('label.check', attach, h('span', 'Attach our last 100 chat messages so moderators can read them. Without this, they cannot see your chat.')), h('label.check', block, h('span', `Block ${name} so we never match again`))),
-    actions: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Send report', cls: 'danger', run: async () => { await rpc('report_peer', { p_conversation: conversation, p_category: cat.value, p_details: details.value, p_attach_chat: attach.checked, p_block: block.checked }); toast('Report sent. Thank you for telling us.'); done?.(block.checked); } }] });
+    history.length > 0 && h('label.check', attach, h('span', 'Attach this chat so moderators can read it. It is only on your device, so without this they cannot see it.')), h('label.check', block, h('span', `Block ${name} so we never match again`))),
+    actions: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Send report', cls: 'danger', run: async () => { await rpc('report_peer', { p_conversation: conversation, p_category: cat.value, p_details: details.value, p_messages: attach.checked ? history.slice(-100) : null, p_block: block.checked }); toast('Report sent. Thank you for telling us.'); done?.(block.checked); } }] });
 }

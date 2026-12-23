@@ -1,5 +1,5 @@
 // Cloudflare Turnstile, used by guest and staff sign-in when a site key is configured.
-import config from './config.js';
+import config from '/config.js';
 import { AppError, h, dialog } from './lib.js';
 
 export const captchaOptions = async () => config.turnstileSiteKey ? { captchaToken: await captcha() } : {};
