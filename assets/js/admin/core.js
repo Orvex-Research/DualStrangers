@@ -3,6 +3,7 @@ import config from '/config.js';
 import { h, fill, $, icon, act, toError, toast, dialog, field, select, when } from '../lib.js';
 
 // Its own session, kept only until the tab closes, and separate from any guest session.
+if (config.problem) { document.querySelector('main').textContent = 'The site settings are missing or out of date. Reload the page with Ctrl + Shift + R. If this stays, see docs/SETUP.md, step 5.'; throw new Error(config.problem); }
 export const sb = supabase.createClient(config.url, config.key, { auth: { storageKey: 'ds-admin', storage: sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 export async function rpc(name, args) { const { data, error } = await sb.rpc(name, args); if (error) throw toError(error); return data; }
 export const me = { permissions: [] };

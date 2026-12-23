@@ -2,8 +2,10 @@
 //   node scripts/build.mjs [output folder]
 // 1. copies the website   2. writes /config.js from environment variables
 // 3. narrows the Content-Security-Policy to this Supabase project
-// 4. fetches the logo and icon uploaded under Admin → Branding
+// 4. adds ?v=… to scripts and styles, so browsers never mix an old and a new version
+// 5. fetches the logo and icon uploaded under Admin → Branding
 import { cp, mkdir, readdir, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +33,15 @@ export async function build(env, out) {
   await writeFile(join(out, 'config.js'), `export default ${JSON.stringify(config)};\n`);
   if (!config.problem) for (const f of await readdir(out, { recursive: true })) if (f.endsWith('.html')) {
     const p = join(out, f); await writeFile(p, (await readFile(p, 'utf8')).replaceAll('https://*.supabase.co', config.url).replaceAll('wss://*.supabase.co', config.url.replace(/^http/, 'ws')));
+  }
+  // The version changes whenever any script, style or setting changes.
+  const files = (await readdir(out, { recursive: true })).filter(f => /\.(html|js|css)$/.test(f)).sort(), hash = createHash('sha256');
+  for (const f of files) hash.update(f).update(await readFile(join(out, f)));
+  const v = '?v=' + hash.digest('hex').slice(0, 10);
+  for (const f of files) {
+    const p = join(out, f), text = await readFile(p, 'utf8');
+    if (f.endsWith('.html')) await writeFile(p, text.replace(/((?:src|href)="\/assets\/[^"?]+\.(?:js|css))"/g, `$1${v}"`));
+    else if (f.endsWith('.js') && !f.includes('vendor')) await writeFile(p, text.replace(/(from '[^'?]+\.js)'/g, `$1${v}'`));
   }
   await mkdir(join(out, 'brand'));
   for (const name of ['icon', 'logo', 'share']) {
