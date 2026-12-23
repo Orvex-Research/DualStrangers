@@ -1,5 +1,8 @@
 User-agent: *
 Disallow: /admin/
 Disallow: /profile/
+Disallow: /docs/
+Disallow: /tests/
+Disallow: /supabase/
 
 Sitemap: https://dualstrangers.cv/sitemap.xml

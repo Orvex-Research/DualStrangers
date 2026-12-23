@@ -1,6 +1,6 @@
 // Prepares the folder that GitHub Pages publishes. Needs only Node, no packages.
 //   node scripts/build.mjs [output folder]
-// 1. copies public/   2. writes /config.js from environment variables
+// 1. copies the website   2. writes /config.js from environment variables
 // 3. narrows the Content-Security-Policy to this Supabase project
 // 4. fetches the logo and icon uploaded under Admin → Branding
 import { cp, mkdir, readdir, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
@@ -21,9 +21,13 @@ function isSecret(key) {
   try { return JSON.parse(Buffer.from(key.split('.')[1], 'base64url')).role === 'service_role'; } catch { return false; }
 }
 
+// The rest of the repository (docs, SQL, tests) is not part of the website.
+const SITE = ['404.html', 'CNAME', 'admin', 'assets', 'index.html', 'ometv-alternative', 'omegle-alternative', 'privacy', 'profile', 'robots.txt', 'safety', 'sitemap.xml', 'support', 'talk-to-strangers', 'terms', 'text', 'video'];
+
 export async function build(env, out) {
   const root = fileURLToPath(new URL('..', import.meta.url)), config = makeConfig(env);
-  await rm(out, { recursive: true, force: true }); await cp(join(root, 'public'), out, { recursive: true });
+  await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true });
+  for (const f of SITE) await cp(join(root, f), join(out, f), { recursive: true });
   await writeFile(join(out, 'config.js'), `export default ${JSON.stringify(config)};\n`);
   if (!config.problem) for (const f of await readdir(out, { recursive: true })) if (f.endsWith('.html')) {
     const p = join(out, f); await writeFile(p, (await readFile(p, 'utf8')).replaceAll('https://*.supabase.co', config.url).replaceAll('wss://*.supabase.co', config.url.replace(/^http/, 'ws')));

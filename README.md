@@ -8,9 +8,9 @@ Random video and text chat between adults, anywhere in the world. No sign-up. St
 
 | Path | What it is |
 |---|---|
-| `public/` | The website |
+| `index.html`, `video/`, `text/`, `assets/`, … | The website |
 | `scripts/build.mjs`, `.github/workflows/publish.yml` | Publish the website to GitHub Pages |
-| `public/admin/` | The admin console: Dashboard, Live Center, Users, Reports, Support, Matching, Countries, Roles, Logs, Branding, Settings |
+| `admin/` | The admin console: Dashboard, Live Center, Users, Reports, Support, Matching, Countries, Roles, Logs, Branding, Settings |
 | `.env.example` | The settings the site needs, stored as GitHub Actions secrets |
 | `supabase/setup.sql` | The complete database in one file. Paste it into the Supabase SQL Editor. |
 | `supabase/migrations/` | The same, in three parts for developers |

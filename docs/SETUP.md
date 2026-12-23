@@ -40,7 +40,7 @@ It works once. After an Owner exists it refuses, and the website cannot call it.
 
 ## 5. Publish on GitHub Pages
 
-The website is in the `public` folder. The workflow `.github/workflows/publish.yml` prepares and publishes it.
+The workflow `.github/workflows/publish.yml` prepares and publishes it.
 
 1. **Settings → Secrets and variables → Actions → New repository secret.** Add two:
 
@@ -50,7 +50,7 @@ The website is in the `public` folder. The workflow `.github/workflows/publish.y
    | `SUPABASE_PUBLISHABLE_KEY` | The **publishable** key (starts with `sb_publishable_`) |
 
    Never enter an `sb_secret_` or `service_role` key. The workflow refuses to publish one.
-2. **Settings → Pages → Build and deployment → Source: GitHub Actions.** With "Deploy from a branch", GitHub shows the README instead of the website.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions.** With "Deploy from a branch" the pages appear, but nobody can chat, because the settings are missing.
 3. **Actions → Publish website → Run workflow.** After about a minute it turns green and the site is live.
 
 Every later push to `main` publishes by itself. After changing a secret, run the workflow again. It also runs once a day. GitHub pauses that daily run after 60 days without changes to the repository; press **Enable workflow** if it does.
