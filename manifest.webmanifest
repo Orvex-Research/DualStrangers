@@ -9,7 +9,7 @@
  "icons": [
   {
    "src": "/brand/icon.png",
-   "sizes": "any",
+   "sizes": "288x288",
    "type": "image/png",
    "purpose": "any maskable"
   }

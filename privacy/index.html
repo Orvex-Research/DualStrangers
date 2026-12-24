@@ -20,9 +20,16 @@
 <meta name="robots" content="max-image-preview:large">
 <meta name="theme-color" content="#121214">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/brand/icon.png" type="image/png" sizes="512x512">
+<link rel="icon" href="/brand/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/brand/icon.png">
 <link rel="stylesheet" href="/assets/css/site.css">
+<link rel="modulepreload" href="/config.js">
+<link rel="modulepreload" href="/assets/js/doc.js">
+<link rel="modulepreload" href="/assets/js/api.js">
+<link rel="modulepreload" href="/assets/js/lib.js">
+<link rel="modulepreload" href="/assets/js/captcha.js">
+<link rel="modulepreload" href="/assets/js/layout.js">
+<link rel="modulepreload" href="/assets/js/theme.js">
 <script src="/assets/js/early.js"></script>
 <script defer src="/assets/vendor/supabase-2.121.0.js"></script>
 <script type="module" src="/assets/js/doc.js"></script>
@@ -30,7 +37,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><a class="brand" href="/"><img src="/brand/logo.png" alt="DualStrangers.cv" height="28"></a>
-<nav aria-label="Main"><a href="/video/" data-icon="video"><span>Video</span></a><a href="/text/" data-icon="text"><span>Text</span></a><a href="/safety/" data-icon="shield"><span>Safety</span></a><a href="/support/" data-icon="user"><span>Support</span></a></nav></header>
+<nav aria-label="Main"><a href="/video/" data-icon="video"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4.8 6h7.900A2.800 2.800 0 0 1 15.500 8.800v6.400a2.800 2.800 0 0 1-2.800 2.800H4.800A2.800 2.800 0 0 1 2 15.200V8.800A2.800 2.800 0 0 1 4.800 6zM17 10.400l3.600-2.400c.6-.4 1.400 0 1.400.8v6.400c0 .8-.8 1.200-1.400.8L17 13.600z"/></svg><span>Video</span></a><a href="/text/" data-icon="text"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M12 3.500c-5.500 0-9.800 3.500-9.800 8 0 2.400 1.200 4.600 3.200 6-.1 1-.6 2-1.400 2.800-.3.3-.1.7.3.700 1.900-.1 3.500-.8 4.700-1.700 1 .2 2 .3 3 .3 5.500 0 9.800-3.600 9.800-8.100s-4.300-8-9.800-8z"/></svg><span>Text</span></a><a href="/safety/" data-icon="shield"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M12 2.500l7.300 2.700c.4.200.7.600.7 1v5.300c0 5-3.300 8.300-7.600 9.900-.3.100-.5.100-.8 0C7.300 19.800 4 16.500 4 11.500V6.200c0-.4.3-.8.700-1z"/></svg><span>Safety</span></a><a href="/support/" data-icon="user"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M12 12a4.300 4.300 0 1 0 0-8.600A4.300 4.300 0 0 0 12 12zM3.800 19.200c0-3.300 3.700-5.400 8.200-5.400s8.200 2.100 8.200 5.400c0 .9-.7 1.600-1.600 1.600H5.400c-.9 0-1.600-.7-1.600-1.600z"/></svg><span>Support</span></a></nav></header>
 <main id="main"><article class="doc"><h1>Privacy notice</h1><p class="lead">DualStrangers works without your name, email or phone number. This page lists what we do store.</p>
 <h2>What we store</h2><ul><li><strong>Your guest profile:</strong> an anonymous ID, display name, gender, age, and your bio and photo if you add them. The people you are matched with see your profile.</li><li><strong>Who you want to meet,</strong> so we can match you.</li><li><strong>Matches:</strong> when a match was made and how it ended. For <span data-setting="match_record_days">7</span> days we can connect a match to a report or block you make about it.</li><li><strong>Blocks, reports and support messages.</strong></li><li><strong>Connection details:</strong> when you were last online, your IP address, the country it points to and your browser type. We use them to stop abuse and to enforce blocks. They are deleted 30 days after your last visit, unless the account is banned. If the setting is on, phones that share their battery level also send that.</li></ul>
 <h2>What we do not do</h2><ul><li>We do not record calls, and nobody can watch one secretly. A staff member can join only after both people in the chat agree, and is shown to both.</li><li>We do not receive or store your text chats, photos or voice notes. They go straight to the other person and exist only on your two open pages. Moderators see a chat only when a participant attaches a copy to a report. Your browser checks your own messages against a list of banned words. If one matches, only that word is sent to us.</li><li>We do not show your country to the people you meet. If country choice is available, it is used to match you with people who asked for it. It may also be checked to enforce regional restrictions. We count blocked attempts per country and store nothing about the person.</li><li>We do not sell your data or show third-party ads.</li></ul>

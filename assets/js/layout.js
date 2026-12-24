@@ -18,7 +18,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
   const here = location.pathname, bell = h('button.ghost.square.bell', { type: 'button', 'aria-label': 'Notifications', hidden: true, onclick: act(showNotifications) }, icon('bell'), h('span.badge', { hidden: true }));
   const me = h('a.me', { href: '/profile/', 'aria-label': 'Your profile' }, avatar(null)), online = h('span.online', { hidden: true });
   // The header and footer are plain HTML in every page, so they work before scripts load.
-  for (const a of document.querySelectorAll('.top nav a')) { a.prepend(icon(a.dataset.icon)); if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); }
+  for (const a of document.querySelectorAll('.top nav a')) { if (!$('svg', a)) a.prepend(icon(a.dataset.icon)); if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); }
   $('.top').append(h('div.top-end', online, bell, me)); if (!footer) $('.foot')?.remove();
   on('me', p => { me.replaceChildren(avatar(p)); bell.hidden = false; });
   on('badges', b => {

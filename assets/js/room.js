@@ -40,13 +40,14 @@ page({ identity: true, render(main) {
   fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, h('div.pane.them', remote, peerNote, h('div.stage-top', peerCard, timer)), h('div.pane.you', local, flipBtn), staffPane, overlay, controls), chat, !isVideo && controls));
   thread.close(IDLE);
   show('idle');
+  if (window.dsStart) { window.dsStart = false; act(start)(); }
 } });
 
 const canSpeak = () => state.boot.genders.find(g => g.code === state.me.gender)?.voice !== false;
 const countryPicker = () => state.boot.settings.country_matching_enabled && h('label.country', h('span', 'From'), h('select', { 'aria-label': 'Country', onchange: e => { country = e.target.value; prefs.set('country', country); } }, h('option', { value: '' }, 'Anywhere'), byName().map(([c, n]) => h('option', { value: c, selected: c === country }, n))));
 
 function show(next, detail) {
-  phase = next;
+  phase = next; if (next !== 'idle') document.body.classList.remove('first');
   const live = phase === 'connecting' || phase === 'connected', busy = live || phase === 'searching';
   document.body.dataset.phase = phase; busy ? document.body.dataset.busy = '1' : delete document.body.dataset.busy;
   c.stop.disabled = !busy; c.next.disabled = !live && phase !== 'ended'; for (const k of ['report', 'block']) c[k].disabled = !session || (k !== 'report' && !live);

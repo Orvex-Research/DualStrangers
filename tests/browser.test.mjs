@@ -40,6 +40,20 @@ test('public pages load with no errors, and 404 works', async () => {
   await p.context().close();
 });
 
+test('chat pages are readable and usable before the server has answered', async () => {
+  const p = await person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); let open; const held = new Promise(r => (open = r));
+  await p.route('**/rest/v1/rpc/bootstrap', async r => { await held; await r.continue(); });
+  for (const [kind, title] of [['text', 'Random text chat'], ['video', 'Random video chat']]) {
+    const html = await (await fetch(`${BASE}/${kind}/`)).text(); assert.match(html, new RegExp(`<h1>${title}</h1>`)); assert.match(html, /aria-current="page" data-icon="\w+"><svg/);
+    await p.goto(`${BASE}/${kind}/`); await p.locator('h1', { hasText: title }).waitFor(); assert.ok(await p.getByRole('button', { name: 'Start', exact: true }).isVisible());
+  }
+  const y = async () => (await p.getByRole('button', { name: 'Start', exact: true }).boundingBox()).y, before = await y();
+  await p.getByRole('button', { name: 'Start', exact: true }).tap(); assert.equal(await p.locator('dialog').count(), 0); open();
+  await p.locator('dialog #p-name').waitFor(); await p.keyboard.press('Escape'); await p.locator('.segments').first().waitFor(); assert.ok(Math.abs(await y() - before) < 30, `Start moved ${await y() - before}px`);
+  const ico = Buffer.from(await (await fetch(BASE + '/favicon.ico')).arrayBuffer()); assert.equal(ico.readUInt16LE(2), 1); assert.equal(ico.subarray(23, 26).toString(), 'PNG');
+  await p.context().close();
+});
+
 test('video: match, two-way media, chat, mute, next, stop', async () => {
   const [a, b] = [await person(), await person({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })];
   await Promise.all([a, b].map(p => p.goto(BASE + '/video/')));
@@ -199,7 +213,7 @@ test('CAPTCHA: with a site key, guests and staff both send a token (Turnstile it
   await p.route('**/config.js*', async r => { const x = await r.fetch(); return r.fulfill({ response: x, body: (await x.text()).replace('"turnstileSiteKey":""', '"turnstileSiteKey":"k"') }); });
   await p.route('https://challenges.cloudflare.com/**', r => r.fulfill({ contentType: 'text/javascript', body: 'window.turnstile = { render: (e, o) => setTimeout(() => o.callback("tok"), 50) }' }));
   p.on('request', r => /auth\/v1\/(signup|token)/.test(r.url()) && r.method() === 'POST' && sent.push(r.postDataJSON().gotrue_meta_security?.captcha_token));
-  await p.goto(BASE + '/text/'); await p.getByRole('button', { name: 'Start', exact: true }).waitFor();
+  await p.goto(BASE + '/text/'); await p.locator('.segments').waitFor(); // Start itself is there before the sign-in
   await p.goto(BASE + '/admin/login/'); await p.fill('#email', 'owner@example.test'); await p.fill('#password', 'correct-horse-9'); await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForURL(BASE + '/admin/');
   assert.deepEqual(sent, ['tok', 'tok']); await p.context().close();
 });

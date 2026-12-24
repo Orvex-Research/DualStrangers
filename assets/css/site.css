@@ -107,3 +107,15 @@ main:empty { min-height: calc(100dvh - var(--head)); }
 .staff-note .icon { width: 1.1em; height: 1.1em; vertical-align: -.2em; color: #64a9ff; }
 @media (max-width: 899px) { .staff-pane { left: .7rem; bottom: 5.6rem; width: 40%; aspect-ratio: 5/6; } .staff-tag { flex-wrap: wrap; font-size: .72rem; } .staff-tag span { flex: 1 1 70%; } .staff-tag button { width: 100%; } .flip { right: .35rem; bottom: .35rem; } button, .button, a, input, select { touch-action: manipulation; } .overlay::before, .overlay::after, .hero::before, .hero::after { animation: none; } }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* First view of the chat pages: written in the page itself, replaced by room.js without a flicker */
+.first .overlay .card { animation: none; } .later { height: 72px; border-radius: 13px; background: rgb(118 118 128 / .16); } .later.slim { height: 24px; width: 60%; justify-self: center; } .waiting { opacity: .7; }
+
+/* Phones: what the graphics chip can move by itself stays, what has to be painted again for every frame goes. */
+@media (max-width: 899px) {
+  .hero svg .p1, .hero svg .p2 { animation: none; } .hero > svg { animation: rise .8s .28s cubic-bezier(.2, .8, .2, 1) backwards, sway 7s 1.1s ease-in-out infinite alternate; will-change: transform; } @keyframes sway { to { transform: translateY(12px); } }
+  dialog, .overlay .card, .stage .controls, .stage .peer-card:not(:empty), .stage .timer, .peer-note { backdrop-filter: none; -webkit-backdrop-filter: none; } dialog { background: #2c2c2e; } .overlay .card { background: rgb(40 40 43 / .94); } .stage .controls { background: rgb(30 30 32 / .88); } .stage .peer-card:not(:empty), .stage .timer, .peer-note { background: rgb(30 30 32 / .82); }
+  @keyframes reveal { from { opacity: 0; } }
+  .top nav { transform: translateZ(0); } .top nav a:active { color: #fff; }
+  .band { content-visibility: auto; contain-intrinsic-size: auto 700px; }
+}
