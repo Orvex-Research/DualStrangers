@@ -113,7 +113,7 @@ async function connect(s) {
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: ms => { if (remote.srcObject !== ms) remote.srcObject = ms; remote.play().catch(() => {}); },
-    onchat: raw => thread.receive(raw), onopen: () => { if (id === run) { thread.open(link); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
+    onchat: raw => thread.receive(raw), onopen: () => { if (id === run) { thread.open(link); thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
     onpeer: (kind, d) => { remote.classList.toggle('off', !d.video); peerNote.dataset.media = !d.video ? 'Camera off' + (d.audio ? '' : ', muted') : d.audio ? '' : 'Muted'; peerNote.textContent = peerNote.dataset.media; peerNote.hidden = !peerNote.textContent; },
     onstate: st => { if (id !== run) return;
       if (st === 'connected') { connected(); peerNote.textContent = peerNote.dataset.media ?? ''; peerNote.hidden = !peerNote.textContent; }

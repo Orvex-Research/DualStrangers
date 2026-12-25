@@ -153,6 +153,10 @@ The pages have their own titles, descriptions, canonical addresses, structured d
 
 Do the same for `/meet-new-people/`, `/ometv-alternative/` and the language pages (`/es/`, `/pt/`, `/fr/`, `/de/`, `/tr/`, `/id/`, `/hi/`, `/bn/`). Bing and other engines that support IndexNow are told automatically after every publish.
 
+**What runs by itself:** after every publish and once a day, the workflow checks every page of the live site (does it open, title, description, language links, structured data, settings). If something is wrong, the run turns red and GitHub emails you. The sitemap carries the date each page really changed.
+
+The comparison page `/alternatives/` names the day it was checked. Read the other sites again every few months and update `scripts/pages/pages.py`.
+
 Indexing usually takes days to weeks. **Nobody can guarantee the first page.** "Random video chat" is a very competitive search with long-established sites. Searches for the name DualStrangers are realistic first. Higher places come from other sites linking to you, people returning, and new useful pages over time. Do not buy links: Google penalises it.
 
 ## Costs

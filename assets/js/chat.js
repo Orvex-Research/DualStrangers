@@ -5,6 +5,7 @@ import { findBadWord } from './words.js';
 
 const MAX = 1000, MAX_FILE = 3e6, TYPES = { photo: ['image/jpeg'], voice: ['audio/webm', 'audio/mp4', 'audio/ogg'] };
 const clean = t => String(t).replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim().slice(0, MAX);
+const STARTERS = ['What made you smile today?', 'What are you listening to lately?', 'Tea or coffee?', 'What is the best thing you ate this week?', 'What are you strangely good at?', 'Beach or mountains?', 'What did you want to be as a kid?', 'Which film can you watch again and again?', 'What is a word everyone should learn in your language?', 'What are you looking forward to?', 'Early bird or night owl?', 'What is on your mind right now?'];
 export class Thread {
   // filter: { list, hit(word) } — hit() reports the word and returns what to tell the person
   constructor() {
@@ -15,13 +16,15 @@ export class Thread {
     this.photoBtn = h('button.round', { type: 'button', hidden: true, 'aria-label': 'Send a photo', title: 'Send a photo', onclick: () => file.click() }, icon('photo'));
     this.voiceBtn = h('button.round', { type: 'button', hidden: true, 'aria-label': 'Record a voice note', title: 'Record a voice note', onclick: act(() => this.recorder ? this.stopVoice(true) : this.startVoice()) }, icon('mic'));
     this.form = h('form.composer', { onsubmit: act(() => this.send()) }, this.photoBtn, file, this.voiceBtn, this.input, h('button.primary.round', { type: 'submit', 'aria-label': 'Send' }, icon('up')));
-    this.hint = h('p.hint', { hidden: true }); this.el = h('div.thread', this.list, this.hint, this.form);
+    this.hint = h('p.hint', { hidden: true }); this.starters = h('div.starters', { hidden: true, role: 'group', 'aria-label': 'Conversation starters' }); this.el = h('div.thread', this.list, this.hint, this.starters, this.form);
     document.addEventListener('visibilitychange', () => this.read());
   }
   setSharing({ photo, voice }) { this.share = { photo, voice: voice && !!window.MediaRecorder }; this.photoBtn.hidden = !photo; this.voiceBtn.hidden = !this.share.voice; }
   clear() { this.stopVoice(false); this.history = []; this.sent = []; this.sources.clear(); this.list.replaceChildren(); this.urls.splice(0).forEach(u => URL.revokeObjectURL(u)); this.showTyping(false); this.link = null; }
+  // Three questions to break the ice, until someone has written.
+  suggest() { this.starters.replaceChildren(...[...STARTERS].sort(() => Math.random() - .5).slice(0, 3).map(q => h('button', { type: 'button', onclick: act(async () => { this.input.value = q; await this.send(); }) }, q))); this.starters.hidden = this.history.length > 0; }
   open(link) { this.link = link; this.form.hidden = false; this.input.disabled = false; this.hint.hidden = true; }
-  close(text) { this.stopVoice(false); this.link = null; this.showTyping(false); this.form.hidden = this.input.disabled = true; this.hint.textContent = text; this.hint.hidden = !text; }
+  close(text) { this.starters.hidden = true; this.stopVoice(false); this.link = null; this.showTyping(false); this.form.hidden = this.input.disabled = true; this.hint.textContent = text; this.hint.hidden = !text; }
 
   // The other browser is not trusted: size, rate, type and shape are checked here.
   // who: { name, staff } labels a third person in the chat.
@@ -79,7 +82,7 @@ export class Thread {
   }
   push(mine, body, who) { this.row(mine, [h('p', who && h('b', { class: who.staff ? 'staff' : '' }, who.staff && icon('shield'), who.staff ? `${who.name}, DualStrangers staff` : who.name), body)], body, who); }
   row(mine, nodes, body, who, extra) {
-    const at = new Date().toISOString(); this.history.push({ mine, body: who ? `${who.name}: ${body}` : body, at }); if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
+    this.starters.hidden = true; const at = new Date().toISOString(); this.history.push({ mine, body: who ? `${who.name}: ${body}` : body, at }); if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
     this.showTyping(false); this.list.append(h('li', { class: mine ? 'mine' : 'theirs' }, nodes, h('small', time(at), extra && [' ', extra], mine && [' ', h('span.tick')]))); this.end();
   }
   note(text) { this.list.append(h('li.note', text)); this.end(); }

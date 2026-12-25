@@ -39,3 +39,5 @@ jobs:
         if: github.event_name == 'push'
         continue-on-error: true
         run: sleep 20 && node scripts/indexnow.mjs
+      - name: Check the live site for search problems
+        run: sleep 30 && node scripts/seo-check.mjs

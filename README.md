@@ -16,6 +16,8 @@ Random video and text chat between adults, anywhere in the world. No sign-up. St
 | `supabase/update-1.sql` | For a site that already runs: adds the control centre |
 | `supabase/migrations/` | The same, in parts for developers |
 | `supabase/functions/turn-credentials/` | Optional: short-lived TURN credentials |
+| `scripts/pages/` | Texts of every page in nine languages. After a change: `python3 scripts/pages/pages.py` |
+| `scripts/seo-check.mjs` | Daily check of the live site for search problems |
 | `tests/` | Developer tests. Not published and not needed to run the site. |
 
 ## How it works
