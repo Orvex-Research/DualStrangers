@@ -16,6 +16,8 @@ let staff = null; // { id, name, call } while a staff member is in the chat with
 const remote = h('video.remote', { autoplay: true, playsInline: true }), local = h('video.local', { autoplay: true, playsInline: true, muted: true });
 remote.setAttribute('playsinline', ''); local.setAttribute('playsinline', '');
 const staffPane = h('div.pane.staff-pane', { hidden: true }), flipBtn = h('button.round.flip', { type: 'button', hidden: true, 'aria-label': 'Switch camera', title: 'Switch camera', onclick: act(switchCamera) }, icon('flip'));
+const blank = () => h('div.blank', { 'aria-hidden': 'true' }), youBlank = blank(), themBlank = blank();
+const you = h('div.pane.you', local, youBlank, flipBtn), them = h('div.pane.them', remote, themBlank);
 const peerCard = h('div.peer-card'), peerNote = h('p.peer-note', { hidden: true }), overlay = h('div.overlay', { 'aria-live': 'polite' }), timer = h('span.timer', { hidden: true });
 const thread = new Thread();
 const btn = (ic, label, fn, cls = '') => h('button.control', { type: 'button', class: cls, onclick: act(fn), 'aria-label': label, title: label }, icon(ic), h('span', label));
@@ -38,10 +40,33 @@ page({ identity: true, render(main) {
   thread.setSharing({ photo: s.photo_sharing_enabled, voice: s.voice_notes_enabled && canSpeak() }); thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
   const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, timer), thread.el, !isVideo && overlay);
-  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, h('div.pane.them', remote, peerNote, h('div.stage-top', peerCard, timer)), h('div.pane.you', local, flipBtn), staffPane, overlay, controls), chat, !isVideo && controls));
+  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, peerNote, h('div.stage-top', peerCard, timer), staffPane, overlay, controls), chat, !isVideo && controls));
+  if (isVideo) movable($('.stage'));
   thread.close(IDLE);
   show('idle');
 } });
+
+// The small picture can be dragged anywhere. A click swaps small and large.
+function movable(stage) {
+  const at = prefs.get('self-view', { x: 1, y: 0 }), clamp = v => Math.min(1, Math.max(0, v)); let swapped = false;
+  const place = () => { for (const p of [you, them]) { p.style.setProperty('--fx', at.x); p.style.setProperty('--fy', at.y); } };
+  const roles = () => { for (const [p, small, name] of [[you, !swapped, 'your picture'], [them, swapped, 'their picture']]) { p.classList.toggle('mini', small); if (small) { p.tabIndex = 0; p.setAttribute('role', 'button'); p.setAttribute('aria-label', `Make ${name} large. Drag or use the arrow keys to move it.`); p.title = 'Click to make it large. Drag to move it.'; } else for (const a of ['tabindex', 'role', 'aria-label', 'title']) p.removeAttribute(a); } stage.classList.toggle('swapped', swapped); };
+  const swap = () => { swapped = !swapped; roles(); };
+  for (const p of [you, them]) {
+    let from = null;
+    p.addEventListener('pointerdown', e => { if (!p.classList.contains('mini') || e.button || e.target.closest('.flip')) return; const b = p.getBoundingClientRect(); from = { x: e.clientX, y: e.clientY, left: b.left, top: b.top, w: b.width, h: b.height, moved: false }; p.setPointerCapture(e.pointerId); });
+    p.addEventListener('pointermove', e => {
+      if (!from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (!from.moved && Math.hypot(dx, dy) < 7) return;
+      from.moved = true; p.classList.add('dragging'); const s = stage.getBoundingClientRect(), gap = parseFloat(getComputedStyle(p).getPropertyValue('--gap'));
+      at.x = clamp((from.left + dx - s.left - gap) / (s.width - from.w - 2 * gap)); at.y = clamp((from.top + dy - s.top - gap) / (s.height - from.h - 2 * gap)); place();
+    });
+    const end = tap => () => { if (!from) return; const { moved } = from; from = null; p.classList.remove('dragging'); if (moved) prefs.set('self-view', at); else if (tap) swap(); };
+    p.addEventListener('pointerup', end(true)); p.addEventListener('pointercancel', end(false));
+    p.addEventListener('keydown', e => { if (e.target !== p || !p.classList.contains('mini')) return; const d = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (d) { at.x = clamp(at.x + d[0]); at.y = clamp(at.y + d[1]); place(); prefs.set('self-view', at); } else if (e.key === 'Enter' || e.key === ' ') swap(); else return; e.preventDefault(); });
+  }
+  place(); roles();
+}
+
 
 const canSpeak = () => state.boot.genders.find(g => g.code === state.me.gender)?.voice !== false;
 const countryPicker = () => state.boot.settings.country_matching_enabled && h('label.country', h('span', 'From'), h('select', { 'aria-label': 'Country', onchange: e => { country = e.target.value; prefs.set('country', country); } }, h('option', { value: '' }, 'Anywhere'), byName().map(([c, n]) => h('option', { value: c, selected: c === country }, n))));
@@ -54,7 +79,7 @@ function show(next, detail) {
   c.chat.disabled = !session; controls.hidden = phase === 'idle';
   overlay.hidden = phase === 'connected' || (!isVideo && phase === 'ended');
   if (!live) { timer.hidden = true; clearInterval(clock); peerNote.hidden = true; }
-  if (!session) peerCard.replaceChildren();
+  if (!session) { peerCard.replaceChildren(); fill(themBlank, icon('user')); }
   const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);
   if (phase === 'idle') fill(overlay, h('div.card.lobby', h('div.lobby-form', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
     seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: '/safety/' }, 'Stay safe on camera')] : h('a', { href: '/safety/' }, 'Safety guidelines'))), h('div.lobby-art', { 'aria-hidden': 'true' }, h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }))));
@@ -104,7 +129,7 @@ function handle(r, id) {
 
 async function connect(s) {
   clearInterval(poll); session = s; const id = run, p = s.peer;
-  fill(peerCard, avatar(p), h('div', h('strong', p.display_name), h('small', [p.gender, p.age].filter(Boolean).join(', ')), p.bio && h('small.bio', p.bio)));
+  fill(themBlank, avatar(p, 'big')); fill(peerCard, avatar(p), h('div', h('strong', p.display_name), h('small', [p.gender, p.age].filter(Boolean).join(', ')), p.bio && h('small.bio', p.bio)));
   thread.clear(); thread.close(''); thread.visible = !isVideo || innerWidth >= 900 || document.body.classList.contains('chat-open');
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
@@ -176,7 +201,7 @@ function syncDevices() {
   const live = k => stream?.getTracks().some(t => t.kind === k && t.enabled);
   const set = (b, off, icOn, icOff, a, z) => { b.classList.toggle('off', off); b.setAttribute('aria-pressed', off); b.setAttribute('aria-label', off ? z : a); b.title = off ? z : a; b.replaceChildren(icon(off ? icOff : icOn), h('span', off ? z : a)); };
   c.mic.disabled = !stream?.getAudioTracks().length; c.cam.disabled = !stream?.getVideoTracks().length;
-  set(c.mic, !live('audio'), 'mic', 'micoff', 'Mute', 'Unmute'); set(c.cam, !live('video'), 'video', 'camoff', 'Camera off', 'Camera on'); local.classList.toggle('off', !live('video'));
+  set(c.mic, !live('audio'), 'mic', 'micoff', 'Mute', 'Unmute'); set(c.cam, !live('video'), 'video', 'camoff', 'Camera off', 'Camera on'); local.classList.toggle('off', !live('video')); fill(youBlank, avatar(state.me, 'big'), h('span', stream && !stream.getVideoTracks().length ? 'No camera' : 'Camera off'));
 }
 function toggleChat(v = !document.body.classList.contains('chat-open')) { document.body.classList.toggle('chat-open', v); thread.visible = v || innerWidth >= 900; if (v) { unread = 0; chatBadge.hidden = true; thread.read(); thread.input.focus(); } }
 thread.onincoming = () => { if (isVideo && innerWidth < 900 && !document.body.classList.contains('chat-open')) { chatBadge.textContent = ++unread; chatBadge.hidden = false; } };

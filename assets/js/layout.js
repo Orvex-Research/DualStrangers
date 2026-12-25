@@ -15,12 +15,9 @@ export async function page({ identity = false, footer = true, render } = {}) {
   // Browsers allow the camera only over HTTPS.
   if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return location.replace('https:' + location.href.slice(5));
   if (window.top !== window.self) return document.body.replaceChildren(); // not inside other sites' frames
-  const here = location.pathname, bell = h('button.ghost.square.bell', { type: 'button', 'aria-label': 'Notifications', hidden: true, onclick: act(showNotifications) }, icon('bell'), h('span.badge', { hidden: true }));
-  const me = h('a.me', { href: '/profile/', 'aria-label': 'Your profile' }, avatar(null)), online = h('span.online', { hidden: true });
-  // The header and footer are plain HTML in every page, so they work before scripts load.
-  for (const a of document.querySelectorAll('.top nav a')) { a.prepend(icon(a.dataset.icon)); if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); }
-  $('.top').append(h('div.top-end', online, bell, me)); if (!footer) $('.foot')?.remove();
-  on('me', p => { me.replaceChildren(avatar(p)); bell.hidden = false; });
+  const here = location.pathname, bell = $('.bell'), me = $('.me'), online = $('.online');
+  bell.addEventListener('click', act(showNotifications)); if (!footer) $('.foot')?.remove();
+  on('me', p => { me.replaceChildren(avatar(p)); bell.classList.add('ready'); });
   on('badges', b => {
     const n = b.notifications + b.support, dot = $('.badge', bell); dot.hidden = !n; dot.textContent = n;
     if (b.invite) supportInvite(b.invite);
@@ -38,7 +35,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
     for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k]) el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`;
-    if (b.online != null) { online.hidden = false; online.textContent = `${num(b.online)} online`; }
+    if (b.online != null) { online.classList.add('ready'); online.textContent = `${num(b.online)} online`; }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter();
     if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',

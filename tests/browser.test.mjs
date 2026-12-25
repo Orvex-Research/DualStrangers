@@ -220,3 +220,17 @@ test('the start screen fits every window without inner scrollbars', async () => 
     if (width === 930 || width === 320) await shot(p, `fit-${width}${u.replaceAll('/', '-')}`); await p.context().close();
   }
 });
+
+test('own picture: drag anywhere, remembered, click swaps, header never jumps', async () => {
+  const [x, y] = await Promise.all([person(), person({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })]); await Promise.all([x, y].map(p => p.goto(BASE + '/video/')));
+  await onboard(x, 'Lea', 'female'); await phase(x, 'searching'); await x.locator('.pane.you.mini').click(); await x.waitForTimeout(500); await shot(x, 'waiting-large'); await x.locator('.pane.them.mini').click();
+  await onboard(y, 'Max', 'male'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]); await x.waitForTimeout(600);
+  const box = () => x.locator('.pane.you').boundingBox(), a = await box(); await x.mouse.move(a.x + 40, a.y + 40); await x.mouse.down(); await x.mouse.move(200, 500, { steps: 8 }); await x.mouse.up(); await x.waitForTimeout(500);
+  const b = await box(); assert.ok(Math.abs(b.x - 160) < 6 && Math.abs(b.y - 460) < 6, JSON.stringify(b)); assert.ok(await x.locator('.pane.you.mini').count(), 'dragging does not swap'); await shot(x, 'dragged');
+  await x.mouse.move(b.x + 40, b.y + 40); await x.mouse.down(); await x.mouse.move(-300, 2000, { steps: 5 }); await x.mouse.up(); await x.waitForTimeout(500); const st = await x.locator('.stage').boundingBox(), c = await box(); assert.ok(c.x >= st.x && c.y + c.height <= st.y + st.height, 'stays inside');
+  await x.locator('.pane.you.mini').click(); await x.waitForTimeout(500); const big = await box(), small = await x.locator('.pane.them.mini').boundingBox(); assert.ok(big.width > 600 && small.width < 270); await shot(x, 'swapped');
+  await y.locator('.pane.you.mini').tap(); await y.waitForTimeout(500); assert.ok((await y.locator('.pane.you').boundingBox()).width > 300); await shot(y, 'swapped-mobile');
+  await x.reload(); await x.getByRole('button', { name: 'Start', exact: true }).waitFor(); assert.ok((await x.evaluate(() => JSON.parse(localStorage.getItem('ds-pref-self-view')))).x < .05, 'the place is remembered');
+  await Promise.all([x, y].map(p => p.context().close())); sql('delete from public.video_queue');
+  for (const u of ['/', '/video/', '/safety/']) { const p = await person(); await p.addInitScript(() => { window.shift = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) for (const s of e.sources) if (s.node?.closest?.('.top') || s.node?.parentElement?.closest('.top')) window.shift += e.value; }).observe({ type: 'layout-shift', buffered: true }); }); await p.goto(BASE + u); await p.locator('.online.ready').waitFor(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => window.shift) < .001, u); await p.context().close(); }
+});

@@ -10,12 +10,16 @@ def w(p,s):
     p=f'{root}/{p}'; os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(s)
 
 BASE='https://dualstrangers.cv'
+SOL=dict(video="M4.800 6h7.900A2.800 2.800 0 0 1 15.500 8.800v6.400a2.800 2.800 0 0 1-2.800 2.800H4.800A2.800 2.800 0 0 1 2 15.200V8.800A2.800 2.800 0 0 1 4.800 6zM17 10.400l3.600-2.400c.6-.4 1.400 0 1.400.8v6.400c0 .8-.8 1.200-1.400.8L17 13.600z",text="M12 3.500c-5.500 0-9.800 3.500-9.800 8 0 2.400 1.200 4.600 3.200 6-.1 1-.6 2-1.400 2.800-.3.3-.1.7.3.700 1.900-.1 3.500-.8 4.700-1.700 1 .2 2 .3 3 .3 5.500 0 9.800-3.600 9.800-8.100s-4.300-8-9.800-8z",shield="M12 2.500l7.300 2.700c.4.200.7.600.7 1v5.300c0 5-3.300 8.300-7.600 9.900-.3.100-.5.100-.8 0C7.300 19.800 4 16.500 4 11.500V6.200c0-.4.3-.8.700-1z",user="M12 12a4.300 4.300 0 1 0 0-8.600A4.300 4.300 0 0 0 12 12zM3.800 19.200c0-3.300 3.700-5.400 8.200-5.400s8.200 2.100 8.200 5.400c0 .9-.7 1.600-1.600 1.600H5.400c-.9 0-1.600-.7-1.600-1.600z",next="M4 6.700c0-1.100 1.200-1.700 2.100-1.100l7.400 5.300c.8.500.8 1.700 0 2.200l-7.400 5.300c-.9.6-2.100 0-2.100-1.100zM17 5.800a1.300 1.300 0 0 1 2.600 0v12.400a1.300 1.300 0 0 1-2.600 0z")
+def ic(n,c=''): return f'<svg class="icon {c}" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="{SOL[n]}"/></svg>'
 LAST=os.path.join(HERE,'lastmod.json'); seen=json.load(open(LAST)) if os.path.exists(LAST) else {}; dates={}
 def stamp(path,*parts):
     k=hashlib.sha256('\n'.join(map(str,parts)).encode()).hexdigest()[:16]; old=seen.get(path)
     dates[path]=old if old and old[0]==k else [k,datetime.date.today().isoformat()]
 def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en',alts=False):
     t=T[lang]; home='/' if lang=='en' else f'/{lang}/'; stamp(path,title,desc,main,after,json.dumps(ld))
+    here='/'+path.replace('index.html','')
+    nav=''.join(f'<a href="{u}"{" aria-current=page" if u==here else ""}>{ic(i)}<span>{t[k]}</span></a>' for u,i,k in [('/video/','video','nav_v'),('/text/','text','nav_t'),('/safety/','shield','nav_s'),('/support/','user','nav_h')])
     about_link='<a href="/about/">About DualStrangers</a>' if lang=='en' else ''
     learn='<a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/alternatives/">Alternatives compared</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a>' if lang=='en' else f'<a href="/{lang}/{ALTS[lang]["slug"]}/">{ALTS[lang]["link"]}</a>'
     url=BASE+'/'+path.replace('index.html','')
@@ -49,6 +53,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/brand/icon.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/brand/icon.png">
+<link rel="preload" href="/assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/site.css">
 <script src="/assets/js/early.js"></script>
 <script defer src="/assets/vendor/supabase-2.121.0.js"></script>
@@ -58,7 +63,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <body{attrs}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><a class="brand" href="{home}"><img src="/brand/logo.png" alt="DualStrangers.cv" height="28"></a>
-<nav aria-label="Main"><a href="/video/" data-icon="video"><span>{t['nav_v']}</span></a><a href="/text/" data-icon="text"><span>{t['nav_t']}</span></a><a href="/safety/" data-icon="shield"><span>{t['nav_s']}</span></a><a href="/support/" data-icon="user"><span>{t['nav_h']}</span></a></nav></header>
+<nav aria-label="Main">{nav}</nav><div class="top-end"><span class="online"></span><button class="ghost square bell" type="button" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="badge" hidden></span></button><a class="me" href="/profile/" aria-label="Your profile"><span class="avatar" aria-hidden="true">{ic('user')}</span></a></div></header>
 <main id="main">{main}</main>{after}
 <footer class="foot"><div><img src="/brand/logo.png" alt="DualStrangers.cv" height="26" loading="lazy"><p>{t['adults']}</p></div>
 <nav aria-label="{t['explore']}"><h2>{t['explore']}</h2><a href="/video/">{t['video']}</a><a href="/text/">{t['text']}</a></nav>
@@ -86,8 +91,6 @@ art=f"""<svg viewBox="0 0 960 700" role="img" aria-label="Two phones side by sid
 <clipPath id="scr"><rect x="11" y="11" width="278" height="598" rx="44"/></clipPath><clipPath id="pip"><rect width="88" height="118" rx="18"/></clipPath></defs>
 
 <g class="p1"><g transform="translate(168 38) rotate(-5 150 310)">{phone('a','b','b','v')}</g></g><g class="p2"><g transform="translate(492 22) rotate(5 150 310)">{phone('b','a','v','b')}</g></g></svg>"""
-SOL=dict(video="M4.800 6h7.900A2.800 2.800 0 0 1 15.500 8.800v6.400a2.800 2.800 0 0 1-2.800 2.800H4.800A2.800 2.800 0 0 1 2 15.200V8.800A2.800 2.800 0 0 1 4.800 6zM17 10.400l3.600-2.400c.6-.4 1.400 0 1.400.8v6.400c0 .8-.8 1.200-1.400.8L17 13.600z",text="M12 3.500c-5.500 0-9.800 3.500-9.800 8 0 2.400 1.200 4.600 3.200 6-.1 1-.6 2-1.400 2.800-.3.3-.1.7.3.700 1.900-.1 3.500-.8 4.700-1.700 1 .2 2 .3 3 .3 5.500 0 9.800-3.600 9.800-8.100s-4.300-8-9.800-8z",shield="M12 2.500l7.300 2.700c.4.200.7.600.7 1v5.300c0 5-3.300 8.300-7.600 9.900-.3.100-.5.100-.8 0C7.300 19.800 4 16.500 4 11.500V6.200c0-.4.3-.8.700-1z",user="M12 12a4.300 4.300 0 1 0 0-8.600A4.300 4.300 0 0 0 12 12zM3.800 19.200c0-3.300 3.700-5.400 8.200-5.400s8.200 2.100 8.200 5.400c0 .9-.7 1.600-1.600 1.600H5.400c-.9 0-1.600-.7-1.600-1.600z",next="M4 6.700c0-1.100 1.200-1.700 2.100-1.100l7.400 5.300c.8.500.8 1.700 0 2.200l-7.400 5.300c-.9.6-2.100 0-2.100-1.100zM17 5.800a1.300 1.300 0 0 1 2.600 0v12.400a1.300 1.300 0 0 1-2.600 0z")
-def ic(n,c=''): return f'<svg class="icon {c}" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="{SOL[n]}"/></svg>'
 direct='<svg viewBox="0 0 560 130" aria-hidden="true"><path d="M90 65h380" stroke="#409cff" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 15"/><circle cx="52" cy="65" r="44" fill="#0a84ff"/><circle cx="508" cy="65" r="44" fill="#bf5af2"/><g fill="#fff"><circle cx="52" cy="54" r="13"/><path d="M28 90c0-14 11-20 24-20s24 6 24 20z"/><circle cx="508" cy="54" r="13"/><path d="M484 90c0-14 11-20 24-20s24 6 24 20z"/></g></svg>'
 gone='<svg viewBox="0 0 330 130" aria-hidden="true"><rect x="120" y="4" width="210" height="50" rx="25" fill="#0b76ea" opacity=".28"/><rect x="0" y="66" width="190" height="56" rx="28" fill="#3a3a3c" opacity=".8"/><g fill="#a1a1a6"><circle cx="70" cy="94" r="7"/><circle cx="95" cy="94" r="7"/><circle cx="120" cy="94" r="7"/></g></svg>'
 FAQ=[("Do I need an account?","No. You choose a display name, your age and your gender, and you can start. There is no email, phone number or password."),
