@@ -1,10 +1,11 @@
-import { h, fill, num } from '../lib.js';
+import { h, fill, icon, num } from '../lib.js';
 import { admin, live, rpc, can, table, place } from './core.js';
 const countries = list => { const top = Math.max(1, ...list.map(c => c.online)), max = c => { const b = h('i.bar'); b.style.width = `${c.online / top * 100}%`; return b; }, sum = k => num(list.reduce((a, c) => a + c[k], 0)), row = (n, c, cls) => h('tr', { class: cls ?? '' }, h('td', n), ...['online', 'video', 'text', 'waiting'].map(k => h('td', typeof c === 'function' ? c(k) : num(c[k]))));
   return h('section.panel', h('h2', 'Live by country'), table(['Country', 'Online', 'In video', 'In text', 'Waiting'], list.length ? [...list.map(c => row([place(c.country), max(c)], c)), row('Total', sum, 'total')] : [], 'No one is online right now.')); };
 admin('Dashboard', 'live.view', body => live(['video_queue', 'video_sessions', 'reports', 'support_requests'], async () => {
   const s = await rpc('admin_stats'), g = code => s.genders.find(x => x.code === code)?.online ?? 0;
-  const stat = (n, label, href, perm, alert) => h(href && can(perm) ? 'a' : 'div', { href: href && can(perm) ? href : null, class: alert && n ? 'alert' : '' }, h('b', typeof n === 'string' ? n : num(n)), h('span', label));
+  const ICON = { Online: 'live', Men: 'user', Women: 'user', 'In video': 'video', 'In text': 'text', Waiting: 'match', Reports: 'flag', Support: 'shield', Guest: 'user', Video: 'video', Text: 'text', Blocked: 'ban', Suspended: 'ban', Countries: 'globe' }, glyph = l => icon(ICON[Object.keys(ICON).find(k => l.startsWith(k))] ?? 'grid');
+  const stat = (n, label, href, perm, alert) => h(href && can(perm) ? 'a' : 'div', { href: href && can(perm) ? href : null, class: alert && n ? 'alert' : '' }, h('i.glyph', glyph(label)), h('b', num(n)), h('span', label));
   const max = Math.max(1, ...s.days.map(d => d.video + d.text)), day = d => new Date(d + 'T00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }), bar = (n, cls) => { const i = h('i', { class: cls }); i.style.height = `${n / max * 88}%`; return n > 0 && i; };
   const top = Math.max(1, ...s.genders.map(x => x.total), s.unset), meter = (l, n) => { const i = h('i'); i.style.width = `${n / top * 100}%`; return h('div.meter', h('span', l), h('div', i), h('b', num(n))); };
   const total = s.days.reduce((a, d) => a + d.video + d.text, 0);

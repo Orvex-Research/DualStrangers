@@ -8,9 +8,11 @@ import { Thread } from './chat.js';
 import { share } from './share.js';
 
 const mode = document.body.dataset.mode, isVideo = mode === 'video';
-const tab = crypto.randomUUID();
+let tab = crypto.randomUUID();
+const RESUME = 'ds-resume', RESUME_MS = 25000; // a reloaded page may rejoin its chat for this long
 let phase = 'idle', run = 0, session = null, call = null, stream = null, poll, ping, clock, retry, unread = 0;
 let auto = prefs.get('auto-' + mode, isVideo), seeking = 'any', country = prefs.get('country', '');
+let away = null, startedAt = null, greeted = false;
 let staff = null; // { id, name, call } while a staff member is in the chat with both people's consent
 
 const remote = h('video.remote', { autoplay: true, playsInline: true }), local = h('video.local', { autoplay: true, playsInline: true, muted: true });
@@ -26,7 +28,7 @@ const c = {
   mic: btn('mic', 'Mute', () => flip('audio')), cam: btn('video', 'Camera off', () => flip('video')),
   next: btn('next', 'Next', () => next(), 'go'), stop: btn('end', 'End', () => stop(), 'stop'),
   chat: btn('text', 'Chat', () => toggleChat(), 'chat-toggle'),
-  report: btn('flag', 'Report', () => session && reportDialog(session.conversation_id, session.peer.display_name, thread.history, blocked => blocked && leave('skip', true))),
+  report: btn('flag', 'Report', () => session && reportDialog(session.conversation_id, session.peer.display_name, thread.history, blocked => blocked && leave('skip', true), ['connecting', 'connected'].includes(phase) && (() => rpc('ask_staff_help', { p_session: session.id })))),
   block: btn('block', 'Block', () => session && confirmBox(`Block ${session.peer.display_name}?`, 'This ends the chat and you will not be matched again.', 'Block', async () => { await rpc('block_peer', { p_conversation: session.conversation_id }); ended('blocked'); })),
 };
 const IDLE = 'Messages go straight to the other person and are never saved.';
@@ -45,7 +47,39 @@ page({ identity: true, render(main) {
   if (isVideo) movable($('.stage'));
   thread.close(IDLE);
   show('idle');
+  resume();
 } });
+
+// Reloading by accident does not end a chat: this page picks it up again.
+async function resume() {
+  let info; try { info = JSON.parse(sessionStorage.getItem(RESUME)); sessionStorage.removeItem(RESUME); } catch { /* nothing kept */ }
+  if (!info || info.path !== location.pathname || Date.now() - info.at > RESUME_MS) return;
+  tab = info.tab; const id = ++run; show('searching', 'Getting you back to your chat'); let r;
+  try {
+    if (isVideo) { stream = await openCamera({ voice: canSpeak() }); local.srcObject = stream; watchDevices(); syncDevices(); }
+    r = await rpc('poll_search', { p_client: tab });
+  } catch { r = null; }
+  if (id !== run) return;
+  if (r?.state !== 'matched' || r.session.id !== info.session) { await stop(); return toast('That chat has ended.'); }
+  startedAt = info.startedAt; greeted = true; connect(r.session); for (const m of info.history) thread.restore(m);
+}
+function keepForReload() {
+  if (!session || !['connecting', 'connected'].includes(phase)) return;
+  try { sessionStorage.setItem(RESUME, JSON.stringify({ path: location.pathname, session: session.id, tab, at: Date.now(), startedAt, history: thread.history.slice(-100) })); } catch { /* storage is off */ }
+  call?.tell({ t: 'away' }); beacon('session_away', { p_session: session.id });
+}
+// The other person closed or reloaded their page. Wait for them briefly, then move on.
+function peerAway() {
+  if (!session || away || !['connecting', 'connected'].includes(phase)) return; const s = session;
+  peerNote.textContent = `${s.peer.display_name} is reconnecting…`; peerNote.hidden = false; if (!isVideo) thread.note(`${s.peer.display_name} is reconnecting…`);
+  away = setTimeout(() => { away = null; if (session?.id === s.id) leave('end', false, true); }, 14000);
+}
+on('peer_away', e => e.session_id === session?.id && peerAway());
+// Browsers may refuse sound until the page is touched, as after a reload.
+function playRemote(ms) {
+  if (remote.srcObject !== ms) remote.srcObject = ms;
+  remote.play().catch(e => { if (e.name !== 'NotAllowedError') return; remote.muted = true; remote.play().catch(() => {}); toast('Tap anywhere to hear them.'); addEventListener('pointerdown', () => { remote.muted = false; }, { once: true }); });
+}
 
 // A tall phone picture in a wide window (or the reverse) would be cut and enlarged until it
 // is blurry. Show all of it instead, over a soft copy of itself.
@@ -134,11 +168,13 @@ async function start() {
     if (!stream.getVideoTracks().length) toast('No camera found. You are joining with your microphone only.'); else if (!stream.getAudioTracks().length) toast(canSpeak() ? 'No microphone found. You are joining with video only.' : 'Voice is switched off for your profile. You can use video and text.');
     cameraCount().then(n => { flipBtn.hidden = n < 2; });
     local.srcObject = stream; syncDevices();
-    stream.getTracks().forEach(t => { t.onended = () => { if (['connected', 'connecting', 'searching'].includes(phase)) { stop(); toast('Your camera or microphone was disconnected.', 'bad'); } }; });
+    watchDevices();
   }
   await search();
 }
+function watchDevices() { stream.getTracks().forEach(t => { t.onended = () => { if (['connected', 'connecting', 'searching'].includes(phase)) { stop(); toast('Your camera or microphone was disconnected.', 'bad'); } }; }); }
 async function search(detail) {
+  startedAt = null; greeted = false;
   const id = ++run; teardown(); session = null; unread = 0; chatBadge.hidden = true; thread.close('');
   show('searching', detail);
   try { handle(await rpc('start_search', { p_mode: mode, p_seeking: seeking, p_client: tab, ...(country && state.boot.settings.country_matching_enabled ? { p_country: country } : {}) }), id); }
@@ -170,16 +206,16 @@ async function connect(s) {
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
   ping = setInterval(beat, 15000);
-  const connected = () => { if (id !== run) return; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) { const t = new Date().toISOString(); timer.hidden = false; timer.textContent = '00:00'; clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
+  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
-    onremote: ms => { if (remote.srcObject !== ms) remote.srcObject = ms; remote.play().catch(() => {}); },
-    onchat: raw => thread.receive(raw), onopen: () => { if (id === run) { thread.open(link); thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
+    onremote: playRemote,
+    onchat: raw => { if (raw === '{"t":"away"}') peerAway(); else thread.receive(raw); }, onopen: () => { if (id === run) { thread.open(link); if (greeted) return; greeted = true; thread.suggest(); if (!isVideo) { thread.note(`You are chatting with ${p.display_name}. Say hello.`); thread.input.focus(); } } },
     onpeer: (kind, d) => { remote.classList.toggle('off', !d.video); peerNote.dataset.media = !d.video ? 'Camera off' + (d.audio ? '' : ', muted') : d.audio ? '' : 'Muted'; peerNote.textContent = peerNote.dataset.media; peerNote.hidden = !peerNote.textContent; },
     onstate: st => { if (id !== run) return;
       if (st === 'connected') { connected(); peerNote.textContent = peerNote.dataset.media ?? ''; peerNote.hidden = !peerNote.textContent; }
-      if (st === 'reconnecting' && phase === 'connected') { peerNote.textContent = 'Connection is unstable. Reconnecting…'; peerNote.hidden = false; }
-      if (st === 'failed') leave('failed'); } });
+      if (st === 'reconnecting' && phase === 'connected' && !away) { peerNote.textContent = 'Connection is unstable. Reconnecting…'; peerNote.hidden = false; }
+      if (st === 'failed' && !away) leave('failed'); } });
   await call.start().catch(e => { console.warn(e); if (id === run) leave('failed'); });
 }
 on('session_ended', e => { if (session?.id === e.session_id && !e.mine) ended(e.reason); });
@@ -190,7 +226,7 @@ function ended(reason) {
   show('ended', { failed: 'The connection could not be made', timeout: `${name} lost connection`, moderation: 'A moderator ended this chat', blocked: `You blocked ${name}` }[reason] ?? `${name} left the chat`);
   if (auto && reason !== 'moderation') { const id = run; retry = setTimeout(() => id === run && phase === 'ended' && search(), isVideo ? 1500 : 3000); }
 }
-async function leave(reason, silent) { const s = session; if (!s) return; ended(silent ? 'blocked' : reason); if (!silent) await rpc('leave_session', { p_session: s.id, p_reason: reason }).catch(() => {}); }
+async function leave(reason, silent, gone) { const s = session; if (!s) return; ended(silent ? 'blocked' : gone ? 'timeout' : reason); if (!silent) await rpc('leave_session', { p_session: s.id, p_reason: reason }).catch(() => {}); }
 async function next() {
   const s = session, live = phase === 'connected' || phase === 'connecting'; run++; teardown();
   if (s && live) await rpc('leave_session', { p_session: s.id, p_reason: 'skip' }).catch(() => {});
@@ -202,26 +238,30 @@ async function stop() {
   if (was === 'searching') await rpc('stop_search', { p_client: tab }); else if (s) await rpc('leave_session', { p_session: s.id, p_reason: 'end' });
 }
 // Messages go to the stranger and, if one was let in, to the staff member.
-const link = { tell: m => { staff?.call?.tell(m); return call?.tell(m); }, sendFile: async (head, buf) => { staff?.call?.sendFile(head, buf); return call?.sendFile(head, buf); } };
+const link = { tell: m => { if (!staff?.oneWay) staff?.call?.tell(m); return call?.tell(m); }, sendFile: async (head, buf) => { if (!staff?.oneWay) staff?.call?.sendFile(head, buf); return call?.sendFile(head, buf); } };
 
 on('staff_ask', e => {
   if (e.session_id !== session?.id || $('[data-banner=staff]')) return;
   const answer = yes => act(async () => { await rpc('staff_join_answer', { p_join: e.id, p_accept: yes }); $('[data-banner=staff]')?.remove(); if (yes) toast(`They join if ${session?.peer.display_name ?? 'the other person'} agrees too.`); });
   supportBanner('staff', `${e.name} from the DualStrangers team asks to join this chat. If you both agree, they will ${isVideo ? 'see and hear you both and ' : ''}read new messages. Nothing is recorded, and you can remove them at any time.`, [h('button.primary', { type: 'button', onclick: answer(true) }, 'Let them in'), h('button.ghost', { type: 'button', onclick: answer(false) }, 'No')]);
 });
-on('staff_joined', async e => {
-  if (!session || staff) return; $('[data-banner=staff]')?.remove();
+on('staff_joined', e => letIn(e, false));
+// Staff may speak to a chat at once. Nothing goes back to them unless both people choose to.
+on('staff_speaks', e => e.session_id === session?.id && letIn(e, true));
+async function letIn(e, oneWay) {
+  if (!session || (staff && !staff.oneWay)) return; $('[data-banner=staff]')?.remove(); if (staff) staffLeft(true);
   const video = h('video', { autoplay: true, playsInline: true }), who = { name: e.name, staff: true }; video.setAttribute('playsinline', '');
-  const bye = h('button.small', { type: 'button', onclick: act(async () => { const id = e.id; staffLeft(); await rpc('staff_join_leave', { p_join: id }); }) }, 'Remove');
-  staff = { id: e.id, name: e.name };
-  staff.call = new Call({ client: sb, topic: `staff:${e.id}:${state.me.id}`, caller: false, ice: session.ice, stream, onchat: raw => thread.receive(raw, who), onremote: ms => { if (video.srcObject !== ms) video.srcObject = ms; video.play().catch(() => {}); }, onstate: st => { if (st === 'failed') staffLeft(); } });
-  if (isVideo) { fill(staffPane, video, h('div.staff-tag', icon('shield'), h('span', `${e.name}, DualStrangers staff`), bye)); staffPane.hidden = false; }
-  else fill(staffPane, bye);
-  const li = h('li.note.staff-note', icon('shield'), ` ${e.name} from the DualStrangers team is now in this chat. `, !isVideo && bye); thread.list.append(li); thread.end();
-  await staff.call.start().catch(() => staffLeft());
-});
+  const bye = oneWay ? h('button.small', { type: 'button', onclick: act(async ev => { const b = ev.currentTarget; await rpc('staff_join_answer', { p_join: e.id, p_accept: true }); b.textContent = 'Waiting for the other person'; }) }, 'Let them see and hear us')
+    : h('button.small', { type: 'button', onclick: act(async () => { const id = e.id; staffLeft(); await rpc('staff_join_leave', { p_join: id }); }) }, 'Remove');
+  staff = { id: e.id, name: e.name, oneWay };
+  staff.call = new Call({ client: sb, topic: `staff:${e.id}:${state.me.id}`, caller: false, ice: session.ice, stream: oneWay ? null : stream, onchat: raw => thread.receive(raw, who), onremote: ms => { if (video.srcObject !== ms) video.srcObject = ms; video.play().catch(() => {}); }, onstate: st => { if (st === 'failed') staffLeft(); } });
+  fill(staffPane, h('div.staff-face', icon('shield')), video, h('div.staff-tag', icon('shield'), h('span', `${e.name}, DualStrangers staff`), isVideo && bye)); staffPane.hidden = !isVideo; if (!isVideo) document.body.append(video);
+  thread.list.append(h('li.note.staff-note', icon('shield'), oneWay ? ` ${e.name} from the DualStrangers team is speaking to you both. They cannot see, hear or read this chat. ` : ` ${e.name} from the DualStrangers team is now in this chat. `, !isVideo && bye)); thread.end();
+  if (oneWay) toast(`${e.name} from the DualStrangers team is speaking to you both.`);
+  staff.video = video; await staff.call.start().catch(() => staffLeft());
+}
 on('staff_left', () => { $('[data-banner=staff]')?.remove(); staffLeft(); });
-function staffLeft() { if (!staff) return; const s = staff; staff = null; s.call?.close(); staffPane.hidden = true; staffPane.replaceChildren(); $('.staff-note button')?.remove(); if (session) thread.note(`${s.name} left the chat.`); }
+function staffLeft(quiet) { if (!staff) return; const s = staff; staff = null; s.call?.close(); s.video?.remove(); staffPane.hidden = true; staffPane.replaceChildren(); $('.staff-note button')?.remove(); if (session && !quiet) thread.note(`${s.name} left the chat.`); }
 
 async function switchCamera() {
   const old = stream?.getVideoTracks()[0]; if (!old) return; const on_ = old.enabled, ended = old.onended; old.onended = null;
@@ -230,7 +270,7 @@ async function switchCamera() {
     call?.setVideo(track); staff?.call?.setVideo(track); local.srcObject = stream; local.classList.toggle('back', back);
   } catch { toast('The other camera could not be opened.', 'bad'); }
 }
-function teardown() { floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
+function teardown() { clearTimeout(away); away = null; floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
 
 function flip(kind) { if (!stream) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
 function syncDevices() {
@@ -242,5 +282,5 @@ function syncDevices() {
 function toggleChat(v = !document.body.classList.contains('chat-open')) { document.body.classList.toggle('chat-open', v); thread.visible = v || innerWidth >= 900; if (v) { unread = 0; chatBadge.hidden = true; thread.read(); thread.input.focus(); } }
 thread.onincoming = () => { if (isVideo && innerWidth < 900 && !document.body.classList.contains('chat-open')) { chatBadge.textContent = ++unread; chatBadge.hidden = false; } };
 
-addEventListener('pagehide', () => { if (session && ['connecting', 'connected'].includes(phase)) beacon('leave_session', { p_session: session.id, p_reason: 'end' }); else if (phase === 'searching') beacon('stop_search', { p_client: tab }); teardown(); stopStream(stream); });
+addEventListener('pagehide', () => { if (session && ['connecting', 'connected'].includes(phase)) keepForReload(); else if (phase === 'searching') beacon('stop_search', { p_client: tab }); teardown(); stopStream(stream); });
 addEventListener('pageshow', e => e.persisted && location.reload());

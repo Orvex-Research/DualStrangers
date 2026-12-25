@@ -11,7 +11,7 @@
 - **Photos** are redrawn in the browser, which removes GPS data, and limited to five files per person. Photo links are public to anyone who has the address.
 
 - **Reported chats are the reporter's copy.** Since nothing is stored, nobody can verify it, and the console says so. Treat it as a statement, not as proof.
-- **No secret listening.** Staff can join a live chat only after both people agree. The database refuses the connection otherwise, and either person can remove staff. Do not remove this: secretly watching private calls is a crime in many countries.
+- **No secret listening.** Staff can join a live chat only after both people agree. The database refuses the connection otherwise, and either person can remove staff. “Speak now” needs no agreement because it is one way: staff send, and receive no picture, sound or text. Do not remove this: secretly watching private calls is a crime in many countries.
 - **Connection details** (IP address, country, browser, and battery level if switched on) are deleted 30 days after the last visit, except for banned accounts. Only staff who may moderate see the IP address and browser. The privacy notice says so.
 - **The word filter runs in the browser**, because messages never reach the server. Someone with technical skill can bypass it, but the other person's browser then hides the message. Only the matched word is sent to the server.
 - **Shared photos and voice notes are not checked by anyone.** That is why they are off at first, blurred until tapped, and never saved automatically.

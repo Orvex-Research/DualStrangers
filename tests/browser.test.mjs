@@ -1,5 +1,5 @@
 // Drives the real pages in Chromium with fake cameras. SHOTS=dir also saves screenshots.
-import { test, before, after } from 'node:test';
+import { test, before, beforeEach, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { serve } from './server.mjs';
@@ -30,6 +30,10 @@ before(async () => {
   browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 });
 after(async () => { await browser?.close(); server?.closeAllConnections(); server?.close(); });
+
+// Chats of an earlier test would otherwise linger until the server notices the closed browsers.
+afterEach(async () => { for (const c of browser?.contexts() ?? []) await c.close(); });
+beforeEach(() => sql(`delete from public.video_queue; delete from public.active_session_members; update public.video_sessions set status = 'ended', ended_at = coalesce(ended_at, now()) where status <> 'ended'`));
 
 test('public pages load with no errors, and 404 works', async () => {
   const p = await person();
@@ -79,9 +83,9 @@ test('text: goes browser to browser, is cleared for the next stranger, and can b
   await c.fill('.message-input', 'buy my coins'); await c.keyboard.press('Enter'); await other.locator('.theirs p', { hasText: 'coins' }).waitFor();
   await other.getByRole('button', { name: 'Report' }).click(); await other.selectOption('#r-cat', 'scam'); await other.check('#r-attach'); await shot(other, 'report'); await other.getByRole('button', { name: 'Send report' }).click(); await other.locator('.toast', { hasText: 'Report sent' }).waitFor();
   assert.match(sql(`select evidence::text from public.reports order by id desc limit 1`), /buy my coins/);
-  await a.close(); await b.close(); await c.close();
+  await phase(c, 'ended'); await a.context().close(); await b.context().close(); await c.context().close();
   for (let i = 0; i < 20 && sql(`select count(*) from public.active_session_members`) !== '0'; i++) await new Promise(r => setTimeout(r, 200));
-  assert.equal(sql(`select count(*) from public.active_session_members`), '0', 'closing the tab ends the session');
+  assert.equal(sql(`select count(*) from public.active_session_members`), '0', 'blocking ended the session');
 });
 
 test('profile: photo upload, under-18 refusal, deletion', async () => {
@@ -143,7 +147,7 @@ test('control centre: connect two people by hand, join with consent as a third, 
   await a.goto(BASE + '/admin/live/'); for (const n of ['Hal', 'Ian']) await a.getByLabel('Choose ' + n).check(); await a.getByRole('button', { name: 'Connect the two' }).click(); await a.locator('.toast.bad', { hasText: 'cannot be connected' }).waitFor();
   sql(`update public.video_queue set seeking = 'any', seek_country = 'ZZ' where user_id in (select id from public.profiles where display_name = 'Hal')`); await a.waitForTimeout(3300); assert.equal(await x.evaluate(() => document.body.dataset.phase), 'searching');
   sql(`update public.video_queue set seeking = 'any', seek_country = null`); await Promise.race([a.getByRole('button', { name: 'Connect the two' }).click().catch(() => {}), phase(x, 'connected')]); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
-  const j = a; await a.getByRole('button', { name: 'Ask to join' }).click(); await j.locator('h2', { hasText: 'Waiting for both' }).waitFor();
+  const j = a; await a.getByRole('button', { name: 'Ask to see and hear' }).click(); await j.locator('h2', { hasText: 'Waiting for both' }).waitFor();
   await x.locator('.official', { hasText: 'Olive' }).waitFor(); await shot(x, 'join-ask'); await x.getByRole('button', { name: 'Let them in' }).click(); await j.locator('p', { hasText: '1 of 2' }).waitFor(); assert.equal(await x.locator('.staff-pane video').count(), 0);
   await y.getByRole('button', { name: 'Let them in' }).click(); for (const p of [x, y]) await p.waitForFunction(() => document.querySelector('.staff-pane video')?.videoWidth > 0);
   await j.waitForFunction(() => document.querySelectorAll('.support-panes video').length === 3 && [...document.querySelectorAll('.support-panes video')].every(v => v.videoWidth > 0));
@@ -236,7 +240,7 @@ test('own picture: drag anywhere, remembered, click swaps, header never jumps', 
   await x.mouse.move(b.x + 40, b.y + 40); await x.mouse.down(); await x.mouse.move(-300, 2000, { steps: 5 }); await x.mouse.up(); await x.waitForTimeout(500); const st = await x.locator('.stage').boundingBox(), c = await box(); assert.ok(c.x >= st.x && c.y + c.height <= st.y + st.height, 'stays inside');
   await x.locator('.pane.you.mini').click(); await x.waitForTimeout(500); const big = await box(), small = await x.locator('.pane.them.mini').boundingBox(); assert.ok(big.width > 600 && small.width < 270); await shot(x, 'swapped');
   await y.locator('.pane.you.mini').tap(); await y.waitForTimeout(500); assert.ok((await y.locator('.pane.you').boundingBox()).width > 300); await shot(y, 'swapped-mobile');
-  await x.reload(); await x.getByRole('button', { name: 'Start', exact: true }).waitFor(); assert.ok((await x.evaluate(() => JSON.parse(localStorage.getItem('ds-pref-self-view')))).x < .05, 'the place is remembered');
+  await x.reload(); await phase(x, 'connected'); await x.waitForTimeout(400); assert.ok((await box()).x < st.x + 30, 'still in its place after a reload'); assert.ok((await x.evaluate(() => JSON.parse(localStorage.getItem('ds-pref-self-view')))).x < .05, 'the place is remembered');
   await Promise.all([x, y].map(p => p.context().close())); sql('delete from public.video_queue');
   for (const u of ['/', '/video/', '/safety/']) { const p = await person(); await p.addInitScript(() => { window.shift = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) for (const s of e.sources) if (s.node?.closest?.('.top') || s.node?.parentElement?.closest('.top')) window.shift += e.value; }).observe({ type: 'layout-shift', buffered: true }); }); await p.goto(BASE + u); await p.locator('.online.ready').waitFor(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => window.shift) < .001, u); await p.context().close(); }
 });
@@ -252,4 +256,27 @@ test('in a call: messages float over the video, HD is requested, tall phone vide
   const size = await x.evaluate(() => [document.querySelector('video.remote').videoWidth, document.querySelector('video.remote').videoHeight]); console.log('# received', size.join('x')); assert.ok(size[0] >= 540, 'arrives sharp: ' + size);
   await x.getByRole('button', { name: 'Camera off' }).click(); await x.waitForTimeout(300); const off = await x.evaluate(() => { const a = document.querySelector('.pane.you .avatar'), r = document.createRange(); r.selectNodeContents(a); const t = r.getBoundingClientRect(), b = a.getBoundingClientRect(); return [t.left + t.width / 2 - b.left - b.width / 2, t.top + t.height / 2 - b.top - b.height / 2]; }); assert.ok(off.every(v => Math.abs(v) < 1.5), 'letter is centred ' + off); await shot(x, 'letter');
   await x.waitForTimeout(4500); assert.equal(await x.locator('.floats p').count(), 0, 'they fade away'); await Promise.all([x, y].map(p => p.context().close())); sql('delete from public.video_queue');
+});
+
+test('reload keeps the call and the chat; leaving the page ends it', async () => {
+  const [x, y] = await Promise.all([person(), person()]); await Promise.all([x, y].map(p => p.goto(BASE + '/video/'))); await onboard(x, 'Rae', 'female'); await onboard(y, 'Sam', 'male'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
+  await x.fill('.message-input', 'before reload'); await x.keyboard.press('Enter'); await y.locator('.theirs', { hasText: 'before reload' }).waitFor(); await y.waitForTimeout(2500);
+  for (const who of [x, y]) { // once for each side of the connection
+    const peer = who === x ? y : x; await who.reload(); await peer.locator('.peer-note', { hasText: 'reconnecting' }).waitFor(); assert.equal(await peer.evaluate(() => document.body.dataset.phase), 'connected');
+    await phase(who, 'connected'); for (const p of [who, peer]) await p.waitForFunction(() => document.querySelector('video.remote').videoWidth > 0 && document.querySelector('.peer-note').hidden); assert.ok((await frames(who)).more > 3 && (await frames(peer)).more > 3, 'moving pictures both ways');
+    await who.locator('.bubbles p', { hasText: 'before reload' }).waitFor(); assert.ok(!/^00:0[01]$/.test(await who.locator('.timer').textContent()), 'the clock goes on'); assert.equal(await who.evaluate(() => sessionStorage.getItem('ds-resume')), null);
+    await who.fill('.message-input', 'after ' + (who === x)); await who.keyboard.press('Enter'); await peer.locator('.theirs', { hasText: 'after ' + (who === x) }).waitFor();
+  }
+  assert.equal(sql(`select count(*) from public.video_sessions where status <> 'ended'`), '1', 'still the same session'); await x.goto(BASE + '/safety/'); await phase(y, 'ended', 8000);
+  const z = await person(); await z.goto(BASE + '/video/'); await onboard(z, 'Zoe', 'female'); await Promise.all([phase(z, 'connected'), phase(y, 'connected')]); await z.goto('about:blank'); await y.locator('.peer-note', { hasText: 'Zoe is reconnecting' }).waitFor(); await phase(y, 'ended', 19000); await z.context().close(); await Promise.all([x, y].map(p => p.context().close()));
+});
+
+test('emergency: a caller asks for help, staff speak at once without seeing them, then end the chat', async () => {
+  const [x, y, a] = await Promise.all([person(), person(), signIn()]); await a.goto(BASE + '/admin/live/'); await Promise.all([x, y].map(p => p.goto(BASE + '/video/'))); await onboard(x, 'Tia', 'female'); await onboard(y, 'Uwe', 'male'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
+  await x.getByRole('button', { name: 'Report' }).click(); await x.getByRole('button', { name: 'Call our staff' }).click(); await a.locator('tr.help', { hasText: 'Tia asks for help' }).waitFor(); await a.locator('.pill', { hasText: 'In a video call' }).first().waitFor(); await shot(a, 'help'); await x.getByRole('button', { name: 'Cancel' }).click();
+  await a.getByRole('button', { name: 'Speak now' }).click(); for (const p of [x, y]) await p.waitForFunction(() => document.querySelector('.staff-pane video')?.videoWidth > 0); await a.locator('small', { hasText: 'Hears you' }).nth(1).waitFor(); assert.equal(await a.locator('.support-panes video').count(), 1, 'staff see only themselves'); await shot(a, 'speak-admin'); await shot(x, 'speak-user');
+  await a.fill('.message-input', 'Are you both all right?'); await a.keyboard.press('Enter'); await y.locator('.theirs', { hasText: 'all right' }).waitFor(); await x.fill('.message-input', 'private words'); await x.keyboard.press('Enter'); await y.locator('.theirs', { hasText: 'private words' }).waitFor(); await a.waitForTimeout(500); assert.equal(await a.locator('.bubbles', { hasText: 'private' }).count(), 0, 'nothing reaches staff');
+  for (const p of [x, y]) await p.getByRole('button', { name: 'Let them see and hear us' }).click(); await a.waitForFunction(() => { const v = [...document.querySelectorAll('.support-panes video')]; return v.length === 3 && v.every(e => e.videoWidth > 0); });
+  await a.getByRole('button', { name: 'End their chat' }).click(); await Promise.all([phase(x, 'ended'), phase(y, 'ended')]); for (const p of [x, y]) { await p.locator('h1', { hasText: 'A moderator ended' }).waitFor(); await p.getByRole('button', { name: 'Find someone new' }).click(); } await x.waitForTimeout(4000); assert.equal(await x.evaluate(() => document.body.dataset.phase), 'searching', 'they are not put back together');
+  await Promise.all([x, y, a].map(p => p.context().close())); sql('delete from public.video_queue');
 });

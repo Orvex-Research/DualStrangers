@@ -10,7 +10,7 @@ It is safe to run again. If it prints a notice that `pg_cron` is not available, 
 
 This also creates the photo storage (`avatars` bucket, 512 KB, JPEG and WebP only) and the Realtime publication. It also creates the `branding` bucket for the logo. There is nothing to set up by hand for these.
 
-**Already running an older version?** Run [`supabase/update-1.sql`](../supabase/update-1.sql) the same way instead. It adds the control centre features and keeps your data and settings.
+**Already running an older version?** Run the update files you have not run yet, in order, the same way: [`update-1.sql`](../supabase/update-1.sql) (control centre), then [`update-2.sql`](../supabase/update-2.sql) (safety tools). They keep your data and settings.
 
 ## 2. Turn on guest access
 
@@ -133,7 +133,9 @@ With TURN working you can also switch on **Relay-only calls**, which hides peopl
 ### Control centre
 
 - **Live Center → Connect the two:** tick two people who are waiting. It respects blocks and whom each of them wants to meet.
-- **Ask to join:** enter a live chat as a third person. Both people must agree, and both see you as DualStrangers staff.
+- **Speak now:** for emergencies. Both people see and hear you at once, without a request. You receive nothing from them unless both press “Let them see and hear us”. You can also end their chat from there.
+- **Ask to see and hear:** enter a live chat as a third person. Both people must agree, and both see you as DualStrangers staff.
+- **Help alerts:** a person in a chat can press Report → Call our staff. Their chat turns red in the Live Center and it makes a sound while that page is open.
 - **Talk to someone:** sends an official invitation to a random online person, by gender and country.
 - **IP blocks:** check on that page that your own address is shown correctly before relying on it. Mobile networks share addresses, so prefer short blocks.
 

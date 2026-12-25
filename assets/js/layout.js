@@ -38,6 +38,8 @@ export async function page({ identity = false, footer = true, render } = {}) {
     if (b.online != null) { online.classList.add('ready'); online.textContent = `${num(b.online)} online`; }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter();
+    // Moving to another page, unlike reloading, ends a chat.
+    try { const k = JSON.parse(sessionStorage.getItem('ds-resume')); if (k && k.path !== here) { sessionStorage.removeItem('ds-resume'); if (state.me) rpc('leave_session', { p_session: k.session, p_reason: 'end' }).catch(() => {}); } } catch { /* storage is off */ }
     if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',
       [state.me.status_reason, state.me.suspended_until && `It will be active again ${when(state.me.suspended_until)}.`].filter(Boolean).join(' '), h('a.button.primary', { href: '/support/' }, 'Contact support')));
     if (state.me && b.settings.collect_battery && navigator.getBattery) navigator.getBattery().then(x => { const send = () => rpc('set_battery', { p_level: Math.round(x.level * 100) }).catch(() => {}); send(); x.addEventListener('levelchange', send); });
@@ -102,9 +104,10 @@ export function seekPicker(value, onchange) {
 }
 
 const REASONS = [['underage', 'They may be under 18'], ['nudity', 'Nudity or sexual content'], ['harassment', 'Harassment or bullying'], ['hate', 'Hate or discrimination'], ['violence', 'Violence or threats'], ['scam', 'Scam or spam'], ['impersonation', 'Pretending to be someone'], ['wrong_gender', 'Not the gender they chose'], ['other', 'Something else']];
-export function reportDialog(conversation, name, history, done) {
+export function reportDialog(conversation, name, history, done, help) {
   const cat = select(REASONS, 'harassment', { id: 'r-cat' }), details = h('textarea#r-details', { rows: 3, maxlength: 1000 }), attach = h('input#r-attach', { type: 'checkbox' }), block = h('input#r-block', { type: 'checkbox', checked: true });
-  dialog({ title: `Report ${name}`, body: h('div.form', field('What happened?', cat), field('Details', details, 'Optional'),
+  const urgent = help && h('div.urgent', h('p', h('strong', 'Do you need help right now? '), 'Our staff can speak to you both if someone is on duty. In danger, call your local emergency number.'), h('button.small', { type: 'button', onclick: act(async ev => { const b = ev.currentTarget; await help(); b.textContent = 'Staff have been alerted'; toast('Our staff have been alerted.'); }) }, 'Call our staff'));
+  dialog({ title: `Report ${name}`, body: h('div.form', urgent, field('What happened?', cat), field('Details', details, 'Optional'),
     history.length > 0 && h('label.check', attach, h('span', 'Attach this chat so moderators can read it. It is only on your device, so without this they cannot see it.')), h('label.check', block, h('span', `Block ${name} so we never match again`))),
     actions: [{ label: 'Cancel', cls: 'ghost' }, { label: 'Send report', cls: 'danger', run: async () => { await rpc('report_peer', { p_conversation: conversation, p_category: cat.value, p_details: details.value, p_messages: attach.checked ? history.slice(-100) : null, p_block: block.checked }); toast('Report sent. Thank you for telling us.'); done?.(block.checked); } }] });
 }

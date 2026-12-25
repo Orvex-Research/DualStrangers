@@ -79,7 +79,7 @@ export function toError(e) {
   const code = ERRORS[e?.message] ? e.message : ERRORS[e?.code] ? e.code : null;
   if (code) return new AppError(code);
   if (e?.code === '23514') return new AppError('INVALID_REQUEST', 'One of those values is not allowed.');
-  if (e?.code === 'PGRST202') return new AppError('NOT_INSTALLED', 'The database is not set up yet. Run the SQL files from the setup guide.');
+  if (e?.code === 'PGRST202') return new AppError('NOT_INSTALLED', 'The database needs an update. Run the newest update file from the supabase folder in the Supabase SQL Editor.');
   if (/fetch|network|load failed/i.test(e?.message ?? '')) return new AppError('NETWORK', 'No connection. Check your internet and try again.');
   console.error(e);
   return new AppError('UNKNOWN');

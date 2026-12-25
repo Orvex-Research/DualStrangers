@@ -77,7 +77,7 @@ test('guests see no staff data and cannot call staff functions', async () => {
     admin_reports: { p_status: null, p_offset: 0 }, admin_report_update: { p_id: 1, p_status: 'open', p_note: '' }, admin_save_gender: { p_code: 'zz', p_label: 'Z', p_enabled: true, p_queue: true, p_seek: true, p_sort: 1 },
     admin_delete_gender: { p_code: 'other' }, admin_set_setting: { p_key: 'maintenance_mode', p_value: true }, admin_countries: {}, admin_set_country: { p_code: 'US', p_blocked: true },
     admin_support_inbox: {}, admin_support_accept: { p_request: uuid() }, admin_support_invite: { p_user: a.uid, p_subject: 'abc', p_message: 'x' }, admin_support_withdraw: { p_request: uuid() }, admin_support_join: { p_conv: uuid() },
-    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 }, admin_connect: { p_a: a.uid, p_b: a.uid }, admin_nudge: { p_user: a.uid, p_mode: 'video' }, admin_join_ask: { p_session: uuid() }, admin_join_state: { p_join: uuid() },
+    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 }, admin_connect: { p_a: a.uid, p_b: a.uid }, admin_nudge: { p_user: a.uid, p_mode: 'video' }, admin_join_ask: { p_session: uuid() }, admin_join_state: { p_join: uuid() }, admin_speak: { p_session: uuid() },
     admin_invite_random: { p_gender: null, p_country: null, p_kind: 'text', p_message: 'x' }, admin_set_gender: { p_user: a.uid, p_gender: 'male', p_locked: true }, admin_ip_blocks: {}, admin_set_ip: { p_network: '1.2.3.4', p_blocked: true } };
   for (const [f, args] of Object.entries(calls)) await fails(rpc(a, f, args), 'FORBIDDEN');
   const anon = client();
@@ -451,4 +451,16 @@ test('gender: voice switch reaches visitors; a corrected gender is locked', asyn
   assert.equal((await rpc(a, 'bootstrap')).genders.find(g => g.code === 'male').voice, false); await rpc(owner, 'admin_save_gender', { p_code: 'male', p_label: 'Male', p_enabled: true, p_queue: true, p_seek: true, p_sort: 10 });
   await rpc(owner, 'admin_set_gender', { p_user: a.uid, p_gender: 'female', p_locked: true }); sql(`update public.profiles set gender_changed_at = now() - interval '9 days' where id = '${a.uid}'`);
   await fails(rpc(a, 'update_profile', { p_name: 'Tester', p_gender: 'male', p_age: 25, p_bio: '' }), 'GENDER_LOCKED');
+});
+
+test('staff can speak at once, one way; becoming two-way still needs both', async () => {
+  const { x, y, session } = await pair(), z = await guest(), id = await rpc(owner, 'admin_speak', { p_session: session.id }), st = () => rpc(owner, 'admin_join_state', { p_join: id });
+  assert.deepEqual([(await st()).status, (await st()).one_way], ['accepted', true]); await rpc(x, 'staff_join_answer', { p_join: id, p_accept: true }); assert.equal((await st()).one_way, true);
+  await fails(rpc(z, 'staff_join_answer', { p_join: id, p_accept: true }), 'NOT_FOUND'); await rpc(y, 'staff_join_answer', { p_join: id, p_accept: true }); assert.equal((await st()).one_way, false);
+});
+
+test('a pair separated by staff does not meet again at once; help reaches staff', async () => {
+  const { x, y, session } = await pair(), z = await guest(); await fails(rpc(z, 'ask_staff_help', { p_session: session.id }), 'NOT_FOUND'); await rpc(x, 'ask_staff_help', { p_session: session.id });
+  assert.equal((await owner.from('video_sessions').select('help_by').eq('id', session.id).single()).data.help_by, x.uid); await rpc(x, 'session_away', { p_session: session.id }); await rpc(z, 'session_away', { p_session: session.id });
+  await rpc(owner, 'admin_end_session', { p_session: session.id, p_reason: 'test' }); await x.search(); assert.equal((await y.search()).state, 'searching'); assert.equal((await z.search()).state, 'matched');
 });

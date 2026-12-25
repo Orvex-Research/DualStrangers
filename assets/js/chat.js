@@ -1,5 +1,6 @@
 // The chat with the current stranger. Everything goes straight to their browser and is
-// kept only in this page's memory: gone when a new stranger arrives or the page closes.
+// kept only in this page: gone when a new stranger arrives or the page closes. A reload keeps
+// it for a few seconds in this tab's own storage so that the chat can continue.
 import { h, icon, act, time, toast } from './lib.js';
 import { findBadWord } from './words.js';
 
@@ -85,6 +86,8 @@ export class Thread {
     this.starters.hidden = true; this.onrow?.(mine, body, who); const at = new Date().toISOString(); this.history.push({ mine, body: who ? `${who.name}: ${body}` : body, at }); if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
     this.showTyping(false); this.list.append(h('li', { class: mine ? 'mine' : 'theirs' }, nodes, h('small', time(at), extra && [' ', extra], mine && [' ', h('span.tick')]))); this.end();
   }
+  // Puts back a message kept while this page reloaded.
+  restore(m) { const f = this.onrow; this.onrow = null; this.push(!!m.mine, String(m.body)); this.onrow = f; this.history.at(-1).at = m.at; this.list.lastChild.querySelector('small').firstChild.textContent = time(m.at); }
   note(text) { this.list.append(h('li.note', text)); this.end(); }
   end() { this.list.scrollTop = this.list.scrollHeight; }
   read() { if (this.visible && document.visibilityState === 'visible' && this.history.at(-1)?.mine === false) this.link?.tell({ t: 'read' }); }
