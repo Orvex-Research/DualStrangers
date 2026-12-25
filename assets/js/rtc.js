@@ -1,3 +1,8 @@
+// Video quality. The browser still lowers it by itself when a network cannot keep up.
+const MAX_BITRATE = 4_000_000, START_KBPS = 1800;
+// Chrome begins at a blurry 300 kbit/s and climbs slowly; ask it to begin higher.
+const quickStart = sdp => sdp.replace(/(a=fmtp:(\d+) [^\r\n]*)/g, (line, all, id) => new RegExp(`a=rtpmap:${id} (VP8|VP9|H264|AV1)/`, 'i').test(sdp) && !/x-google/.test(all) ? `${all};x-google-start-bitrate=${START_KBPS}` : line)
+  .replace(/(a=rtpmap:(\d+) VP8\/90000)(?![\s\S]*a=fmtp:\2 )/i, (_, all, id) => `${all}\r\na=fmtp:${id} x-google-start-bitrate=${START_KBPS}`);
 // One direct connection between two people: audio and video (if there is a stream)
 // and a data channel for chat. Supabase Realtime carries only the signalling below.
 const CONNECT_TIMEOUT = 25000, MAX_RESTARTS = 3;
@@ -51,6 +56,13 @@ export class Call {
     }
     return true;
   }
+  // Sharp pictures first: when the network is slow, drop frames a little before detail.
+  sharpen() {
+    for (const s of this.pc.getSenders()) if (s.track?.kind === 'video') {
+      const p = s.getParameters(); if (!p.encodings?.length) continue;
+      p.encodings[0].maxBitrate = MAX_BITRATE; p.encodings[0].maxFramerate = 30; p.degradationPreference = 'balanced'; s.setParameters(p).catch(() => {});
+    }
+  }
   setVideo(track) { const s = this.pc?.getSenders().find(x => x.track?.kind === 'video') ?? this.videoSender; if (s) { this.videoSender = s; s.replaceTrack(track).catch(() => {}); } }
 
   // Neither side knows when the other has joined the channel, so both say hello until answered.
@@ -63,11 +75,11 @@ export class Call {
       if (!data) this.send('hello', true);
       if (!this.met) { this.met = true; this.announce(); if (this.caller) await this.offer(); }
     } else if (kind === 'offer' && !this.caller) {
-      await pc.setRemoteDescription(new RTCSessionDescription(data)); await this.flush();
+      await pc.setRemoteDescription({ type: data.type, sdp: quickStart(data.sdp) }); await this.flush();
       await pc.setLocalDescription(await pc.createAnswer());
       this.send('answer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
     } else if (kind === 'answer' && this.caller && pc.signalingState === 'have-local-offer') {
-      clearTimeout(this.resend); await pc.setRemoteDescription(new RTCSessionDescription(data)); await this.flush();
+      clearTimeout(this.resend); await pc.setRemoteDescription({ type: data.type, sdp: quickStart(data.sdp) }); await this.flush();
     } else if (kind === 'ice') {
       const c = new RTCIceCandidate(data);
       if (pc.remoteDescription) await pc.addIceCandidate(c).catch(() => {}); else this.pending.push(c);
@@ -88,7 +100,7 @@ export class Call {
   watch() {
     if (this.closed) return;
     const s = this.pc.connectionState; clearTimeout(this.wobble);
-    if (s === 'connected') { clearTimeout(this.deadline); this.connected = true; this.restarts = 0; this.onstate('connected'); }
+    if (s === 'connected') { clearTimeout(this.deadline); this.connected = true; this.restarts = 0; this.sharpen(); this.onstate('connected'); }
     else if (s === 'disconnected') { this.onstate('reconnecting'); this.wobble = setTimeout(() => this.recover(), 4000); }
     else if (s === 'failed') { this.onstate('reconnecting'); this.recover(); }
   }
@@ -113,12 +125,13 @@ export class Call {
   }
 }
 
-const VIDEO = facing => ({ width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: facing }), AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+// Full HD where the camera has it. Phones get HD: more only makes them hot and slow.
+const handheld = matchMedia('(pointer: coarse)').matches, VIDEO = facing => ({ width: { ideal: handheld ? 1280 : 1920 }, height: { ideal: handheld ? 720 : 1080 }, frameRate: { ideal: 30 }, facingMode: facing }), AUDIO = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 // Uses whatever the device has: camera and microphone, or only one of them.
 export async function openCamera({ voice = true } = {}) {
   const media = navigator.mediaDevices;
   if (!media?.getUserMedia) throw new Error('This browser cannot use the camera here. Use a current version of Chrome, Safari, Firefox or Edge.');
-  const tries = [{ video: VIDEO('user'), audio: voice && AUDIO }, { video: true, audio: false }, ...(voice ? [{ video: false, audio: AUDIO }] : [])];
+  const tries = [{ video: VIDEO('user'), audio: voice && AUDIO }, { video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, ...(voice ? [{ video: false, audio: AUDIO }] : [])];
   let first;
   for (const t of tries) { try { return await media.getUserMedia(t); } catch (e) { first ??= e; if (!['NotFoundError', 'OverconstrainedError', 'NotReadableError'].includes(e.name)) break; } }
   const err = new Error({

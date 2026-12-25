@@ -82,7 +82,7 @@ export class Thread {
   }
   push(mine, body, who) { this.row(mine, [h('p', who && h('b', { class: who.staff ? 'staff' : '' }, who.staff && icon('shield'), who.staff ? `${who.name}, DualStrangers staff` : who.name), body)], body, who); }
   row(mine, nodes, body, who, extra) {
-    this.starters.hidden = true; const at = new Date().toISOString(); this.history.push({ mine, body: who ? `${who.name}: ${body}` : body, at }); if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
+    this.starters.hidden = true; this.onrow?.(mine, body, who); const at = new Date().toISOString(); this.history.push({ mine, body: who ? `${who.name}: ${body}` : body, at }); if (this.history.length > 500) { this.history.shift(); this.list.firstChild?.remove(); }
     this.showTyping(false); this.list.append(h('li', { class: mine ? 'mine' : 'theirs' }, nodes, h('small', time(at), extra && [' ', extra], mine && [' ', h('span.tick')]))); this.end();
   }
   note(text) { this.list.append(h('li.note', text)); this.end(); }

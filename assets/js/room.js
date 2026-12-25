@@ -17,7 +17,8 @@ const remote = h('video.remote', { autoplay: true, playsInline: true }), local =
 remote.setAttribute('playsinline', ''); local.setAttribute('playsinline', '');
 const staffPane = h('div.pane.staff-pane', { hidden: true }), flipBtn = h('button.round.flip', { type: 'button', hidden: true, 'aria-label': 'Switch camera', title: 'Switch camera', onclick: act(switchCamera) }, icon('flip'));
 const blank = () => h('div.blank', { 'aria-hidden': 'true' }), youBlank = blank(), themBlank = blank();
-const you = h('div.pane.you', local, youBlank, flipBtn), them = h('div.pane.them', remote, themBlank);
+const backdrop = h('video.backdrop', { autoplay: true, playsInline: true, muted: true, 'aria-hidden': 'true', hidden: true }), floats = h('div.floats', { 'aria-hidden': 'true' });
+const you = h('div.pane.you', local, youBlank, flipBtn), them = h('div.pane.them', backdrop, remote, themBlank);
 const peerCard = h('div.peer-card'), peerNote = h('p.peer-note', { hidden: true }), overlay = h('div.overlay', { 'aria-live': 'polite' }), timer = h('span.timer', { hidden: true });
 const thread = new Thread();
 const btn = (ic, label, fn, cls = '') => h('button.control', { type: 'button', class: cls, onclick: act(fn), 'aria-label': label, title: label }, icon(ic), h('span', label));
@@ -40,11 +41,27 @@ page({ identity: true, render(main) {
   thread.setSharing({ photo: s.photo_sharing_enabled, voice: s.voice_notes_enabled && canSpeak() }); thread.micTrack = () => stream?.getAudioTracks()[0];
   if (s.word_filter_enabled) thread.filter = { list: s.bad_words, hit: async word => { const x = await rpc('filter_hit', { p_word: word }); return x.blocked ? null : x.left === 0 ? `That word is not allowed. The next time blocks you for ${s.word_filter_minutes} minutes.` : 'That word is not allowed, so the message was not sent.'; } };
   const chat = h('section.chat-panel', { 'aria-label': 'Chat' }, isVideo && h('header', h('h2', 'Chat'), h('button.ghost.square.chat-close', { type: 'button', 'aria-label': 'Close chat', onclick: () => toggleChat(false) }, icon('close'))), !isVideo && h('header.text-head', peerCard, timer), thread.el, !isVideo && overlay);
-  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, peerNote, h('div.stage-top', peerCard, timer), staffPane, overlay, controls), chat, !isVideo && controls));
+  fill(main, h('div.room', { class: mode }, isVideo && h('section.stage', { 'aria-label': 'Video' }, them, you, floats, peerNote, h('div.stage-top', peerCard, timer), staffPane, overlay, controls), chat, !isVideo && controls));
   if (isVideo) movable($('.stage'));
   thread.close(IDLE);
   show('idle');
 } });
+
+// A tall phone picture in a wide window (or the reverse) would be cut and enlarged until it
+// is blurry. Show all of it instead, over a soft copy of itself.
+function fit() {
+  const box = them.getBoundingClientRect(), a = remote.videoWidth / remote.videoHeight, b = box.width / box.height, whole = a > 0 && b > 0 && Math.min(a / b, b / a) < .6;
+  remote.classList.toggle('whole', whole); backdrop.hidden = !whole; const src = whole ? remote.srcObject : null;
+  if (backdrop.srcObject !== src) { backdrop.srcObject = src; if (src) backdrop.play().catch(() => {}); }
+}
+remote.addEventListener('resize', fit); remote.addEventListener('loadedmetadata', fit); new ResizeObserver(fit).observe(them);
+
+// New messages also float over the video for a few seconds.
+thread.onrow = (mine, body, who) => {
+  if (!isVideo || phase !== 'connected') return;
+  const p = h('p', { class: mine ? 'mine' : who?.staff ? 'staffer' : '' }, h('b', mine ? 'You' : who?.name ?? session.peer.display_name), { '[photo]': 'Sent a photo', '[voice note]': 'Sent a voice note' }[body] ?? body);
+  floats.append(p); while (floats.children.length > 4) floats.firstChild.remove(); setTimeout(() => { p.classList.add('bye'); setTimeout(() => p.remove(), 500); }, 7000);
+};
 
 // Your picture can be dragged anywhere. A click makes it large and small again: in a call it
 // trades places with the other person, and while waiting it simply grows to fill the screen.
@@ -213,7 +230,7 @@ async function switchCamera() {
     call?.setVideo(track); staff?.call?.setVideo(track); local.srcObject = stream; local.classList.toggle('back', back);
   } catch { toast('The other camera could not be opened.', 'bad'); }
 }
-function teardown() { staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
+function teardown() { floats.replaceChildren(); backdrop.srcObject = null; backdrop.hidden = true; staffLeft(); $('[data-banner=staff]')?.remove(); clearInterval(poll); clearInterval(ping); clearTimeout(retry); call?.close(); call = null; remote.srcObject = null; remote.classList.remove('off'); delete peerNote.dataset.media; }
 
 function flip(kind) { if (!stream) return; if (call?.toggle) call.toggle(kind); else stream.getTracks().filter(t => t.kind === kind).forEach(t => { t.enabled = !t.enabled; }); syncDevices(); }
 function syncDevices() {
