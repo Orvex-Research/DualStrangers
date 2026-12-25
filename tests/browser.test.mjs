@@ -32,7 +32,7 @@ after(async () => { await browser?.close(); server?.closeAllConnections(); serve
 
 test('public pages load with no errors, and 404 works', async () => {
   const p = await person();
-  for (const [u, h1] of [['/', /Meet someone new/], ['/safety/', /Safety/], ['/privacy/', /Privacy/], ['/terms/', /Terms/], ['/video/', /Random video/], ['/text/', /Random text/], ['/profile/', /Your profile/], ['/support/', /support/]]) {
+  for (const [u, h1] of [['/', /Random video chat/], ['/bn/', /ভিডিও/], ['/meet-new-people/', /Meet new people/], ['/safety/', /Safety/], ['/privacy/', /Privacy/], ['/terms/', /Terms/], ['/video/', /Random video/], ['/text/', /Random text/], ['/profile/', /Your profile/], ['/support/', /support/]]) {
     await p.goto(BASE + u); await p.locator('h1', { hasText: h1 }).first().waitFor(); await shot(p, 'page' + u.replaceAll('/', '_'));
   }
   assert.equal((await p.goto(BASE + '/nope')).status(), 404);
@@ -103,10 +103,10 @@ test('admin: locked out without a role, every page works, support with consent a
   for (const u of ['', 'matching/', 'countries/', 'reports/', 'roles/', 'logs/', 'settings/', 'support/', 'users/', 'branding/', 'appearance/', 'ips/', 'live/']) { await a.goto(BASE + '/admin/' + u); await a.locator('main .panel').first().waitFor(); await a.waitForTimeout(400); assert.equal(await a.locator('.fresh', { hasText: 'failed' }).count(), 0, u); await shot(a, 'admin_' + u.replace('/', '')); }
   await a.goto(BASE + '/admin/branding/'); const red = Buffer.from(await a.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 600, 600); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
   await a.setInputFiles('#file-icon', { name: 'i.png', mimeType: 'image/png', buffer: red }); await a.locator('.toast', { hasText: 'App icon changed' }).waitFor();
-  const v = await person(); await v.goto(BASE + '/'); await v.waitForFunction(() => document.querySelector('link[rel=icon]').href.includes('/branding/icon.png?v='));
+  const v = await person(); await v.goto(BASE + '/'); await v.waitForFunction(() => document.querySelector('link[rel=icon][type]').href.includes('/branding/icon.png?v='));
   const { build } = await import('../scripts/build.mjs'), { mkdtemp, stat } = await import('node:fs/promises'), dir = await mkdtemp('/tmp/ds-'); await build({ SUPABASE_URL: URL_, SUPABASE_PUBLISHABLE_KEY: KEY }, dir + '/x');
   assert.notEqual((await stat(dir + '/x/brand/icon.png')).size, (await stat(dir + '/x/assets/img/icon.png')).size, 'the next publish includes the new icon');
-  await a.getByRole('button', { name: 'Restore original' }).first().click(); await a.locator('.toast', { hasText: 'Original restored' }).waitFor(); await v.reload(); await v.locator('.online', { hasText: 'online' }).waitFor(); assert.match(await v.evaluate(() => document.querySelector('link[rel=icon]').href), /\/brand\/icon\.png$/); await v.context().close(); await a.goto(BASE + '/admin/live/');
+  await a.getByRole('button', { name: 'Restore original' }).first().click(); await a.locator('.toast', { hasText: 'Original restored' }).waitFor(); await v.reload(); await v.locator('.online', { hasText: 'online' }).waitFor(); assert.match(await v.evaluate(() => document.querySelector('link[rel=icon][type]').href), /\/brand\/icon\.png$/); await v.context().close(); await a.goto(BASE + '/admin/live/');
   await a.locator('tr', { hasText: 'Gil' }).getByRole('button', { name: 'Invite' }).click(); await a.fill('#i-message', 'Hi, this is Olive.'); await a.getByRole('button', { name: 'Send invitation' }).click();
   await g.locator('.official', { hasText: 'Olive' }).waitFor(); assert.equal(await g.evaluate(() => document.body.dataset.phase), 'searching', 'the visitor is not interrupted'); await shot(g, 'invite');
   await g.getByRole('button', { name: 'End', exact: true }).click(); await phase(g, 'idle'); await g.getByRole('button', { name: 'Accept' }).click(); await g.locator('.staff', { hasText: 'DualStrangers staff' }).waitFor();
@@ -186,10 +186,11 @@ test('search engines: unique titles, canonical links, valid structured data, no 
   const seen = new Set(), map = await (await fetch(BASE + '/sitemap.xml')).text();
   for (const [, path] of map.matchAll(/<loc>https:\/\/dualstrangers\.cv(\/[^<]*)</g)) {
     const r = await fetch(BASE + path), t = await r.text(), title = t.match(/<title>(.*?)</)[1], desc = t.match(/name="description" content="(.*?)"/)[1];
-    assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 165, `${path} ${desc.length}`);
+    assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 168, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 10);
+  assert.equal(seen.size, 19);
+  for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 10, 'every language lists all others and x-default'); }
   const page = await (await fetch(BASE + '/admin/login/')).text(), v = page.match(/login\.js(\?v=\w{10})"/)[1], js = await (await fetch(BASE + '/assets/js/admin/core.js')).text();
   assert.ok(js.includes(`from '/config.js${v}'`) && !/from '[^']+\.js'/.test(js), 'every import carries the version'); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
 });

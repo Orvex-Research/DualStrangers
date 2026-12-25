@@ -5,6 +5,7 @@ import { byName } from './countries.js';
 import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, mark } from './layout.js';
 import { Call, openCamera, otherCamera, cameraCount, stopStream } from './rtc.js';
 import { Thread } from './chat.js';
+import { share } from './share.js';
 
 const mode = document.body.dataset.mode, isVideo = mode === 'video';
 const tab = crypto.randomUUID();
@@ -55,11 +56,11 @@ function show(next, detail) {
   if (!live) { timer.hidden = true; clearInterval(clock); peerNote.hidden = true; }
   if (!session) peerCard.replaceChildren();
   const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);
-  if (phase === 'idle') fill(overlay, h('div.card', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
-    seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: '/safety/' }, 'Stay safe on camera')] : h('a', { href: '/safety/' }, 'Safety guidelines'))));
+  if (phase === 'idle') fill(overlay, h('div.card.lobby', h('div.lobby-form', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
+    seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: '/safety/' }, 'Stay safe on camera')] : h('a', { href: '/safety/' }, 'Safety guidelines'))), h('div.lobby-art', { 'aria-hidden': 'true' }, h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }))));
   if (phase === 'searching') fill(overlay, h('div.searching', h('div.orbit', mark()), h('h1', detail ?? 'Looking for someone'), h('p', 'This can take a moment when few people are online.'), h('button.ghost', { type: 'button', onclick: act(() => stop()) }, 'Cancel')));
   if (phase === 'connecting') fill(overlay, h('div.searching', h('div.orbit.found', mark()), h('h1', `Connecting to ${session.peer.display_name}`), h('p', detail ?? 'Setting up a direct connection.')));
-  if (phase === 'ended' && isVideo) fill(overlay, h('div.card', h('h1', detail), seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn('Find someone new'), autoLabel, session && h('button.ghost', { type: 'button', onclick: () => c.report.click() }, `Report ${session.peer.display_name}`)));
+  if (phase === 'ended' && isVideo) fill(overlay, h('div.card', h('h1', detail), seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn('Find someone new'), autoLabel, session && h('button.ghost', { type: 'button', onclick: () => c.report.click() }, `Report ${session.peer.display_name}`), h('button.ghost', { type: 'button', onclick: () => share() }, 'Invite a friend')));
   if (phase === 'ended' && !isVideo) thread.note(detail);
 }
 

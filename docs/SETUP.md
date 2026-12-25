@@ -151,6 +151,8 @@ The pages have their own titles, descriptions, canonical addresses, structured d
 2. **Sitemaps → `sitemap.xml` → Submit.**
 3. **URL Inspection:** enter `https://dualstrangers.cv/`, then `/video/` and `/text/`, and press **Request indexing** for each.
 
+Do the same for `/meet-new-people/`, `/ometv-alternative/` and the language pages (`/es/`, `/pt/`, `/fr/`, `/de/`, `/tr/`, `/id/`, `/hi/`, `/bn/`). Bing and other engines that support IndexNow are told automatically after every publish.
+
 Indexing usually takes days to weeks. **Nobody can guarantee the first page.** "Random video chat" is a very competitive search with long-established sites. Searches for the name DualStrangers are realistic first. Higher places come from other sites linking to you, people returning, and new useful pages over time. Do not buy links: Google penalises it.
 
 ## Costs

@@ -4,8 +4,8 @@
  "description": "Random video and text chat between two strangers.",
  "start_url": "/",
  "display": "standalone",
- "background_color": "#000000",
- "theme_color": "#121214",
+ "background_color": "#ffffff",
+ "theme_color": "#0e0e14",
  "icons": [
   {
    "src": "/brand/icon.png",

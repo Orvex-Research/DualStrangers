@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Free Random Video Chat: Meet Strangers Face to Face | DualStrangers</title>
@@ -13,20 +13,24 @@
 <meta property="og:title" content="Free Random Video Chat: Meet Strangers Face to Face | DualStrangers">
 <meta property="og:description" content="Start a random video chat with a stranger in one tap. Free, no sign-up, nothing recorded. Choose to meet men, women or anyone.">
 <meta property="og:url" content="https://dualstrangers.cv/video/">
+<meta property="og:locale" content="en">
 <meta property="og:image" content="https://dualstrangers.cv/brand/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="max-image-preview:large">
-<meta name="theme-color" content="#121214">
+<meta name="theme-color" content="#0e0e14">
+<link rel="preconnect" href="https://*.supabase.co" crossorigin>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/brand/icon.png" type="image/png" sizes="512x512">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/brand/icon.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/brand/icon.png">
 <link rel="stylesheet" href="/assets/css/site.css">
 <script src="/assets/js/early.js"></script>
 <script defer src="/assets/vendor/supabase-2.121.0.js"></script>
 <script type="module" src="/assets/js/room.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why does the site ask for my camera and microphone?", "acceptedAnswer": {"@type": "Answer", "text": "The other person sees and hears you through them. They turn on when you press Start and off when you press End. You can mute yourself or switch the camera off at any time."}}, {"@type": "Question", "name": "Which browsers work?", "acceptedAnswer": {"@type": "Answer", "text": "Current versions of Chrome, Safari, Edge and Firefox, on phones and computers."}}, {"@type": "Question", "name": "Why did a call not connect?", "acceptedAnswer": {"@type": "Answer", "text": "Some mobile, office and hotel networks block direct connections between devices. Press Next, or try another network."}}, {"@type": "Question", "name": "Can the other person find out where I am?", "acceptedAnswer": {"@type": "Answer", "text": "We do not show your location. A direct call does let the other device see your IP address, which can point to an approximate area. A VPN hides it."}}]}</script>
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/admin/*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body class="room-page" data-mode="video">
 <a class="skip" href="#main">Skip to content</a>
@@ -34,7 +38,11 @@
 <nav aria-label="Main"><a href="/video/" data-icon="video"><span>Video</span></a><a href="/text/" data-icon="text"><span>Text</span></a><a href="/safety/" data-icon="shield"><span>Safety</span></a><a href="/support/" data-icon="user"><span>Support</span></a></nav></header>
 <main id="main"></main>
 <section class="about"><h2>Random video chat, face to face</h2><p class="lead">Press Start and you are introduced to someone who is online at this moment. If you both enjoy it, keep talking. If not, press Next.</p><ol class="steps"><li><h3>Look around first</h3><p>Check your light and what is visible behind you before you start.</p></li><li><h3>Say hello</h3><p>The first few seconds decide a lot. A smile and a simple question work well.</p></li><li><h3>Move on freely</h3><p>Nobody expects a goodbye. Next, Block and Report are always on screen.</p></li></ol><h2>Video chat questions</h2><div class="faq"><details><summary>Why does the site ask for my camera and microphone?</summary><p>The other person sees and hears you through them. They turn on when you press Start and off when you press End. You can mute yourself or switch the camera off at any time.</p></details><details><summary>Which browsers work?</summary><p>Current versions of Chrome, Safari, Edge and Firefox, on phones and computers.</p></details><details><summary>Why did a call not connect?</summary><p>Some mobile, office and hotel networks block direct connections between devices. Press Next, or try another network.</p></details><details><summary>Can the other person find out where I am?</summary><p>We do not show your location. A direct call does let the other device see your IP address, which can point to an approximate area. A VPN hides it.</p></details></div></section>
-<footer class="foot"><p>DualStrangers.cv is for adults aged 18 and over.</p><nav aria-label="Footer"><a href="/video/">Random video chat</a><a href="/text/">Random text chat</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a><a href="/safety/">Safety guidelines</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Contact and support</a></nav></footer>
+<footer class="foot"><div><img src="/brand/logo.png" alt="DualStrangers.cv" height="26" loading="lazy"><p>For adults aged 18 and over.</p></div>
+<nav aria-label="Start talking"><h2>Start talking</h2><a href="/video/">Start video chat</a><a href="/text/">Start text chat</a></nav>
+<nav aria-label="Learn"><h2>Learn</h2><a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a></nav>
+<nav aria-label="DualStrangers"><h2>DualStrangers</h2><a href="/safety/">Safety guidelines</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a></nav>
+<nav class="langs" aria-label="Languages"><a href="/" lang="en" hreflang="en">English</a><a href="/es/" lang="es" hreflang="es">Español</a><a href="/pt/" lang="pt" hreflang="pt">Português</a><a href="/fr/" lang="fr" hreflang="fr">Français</a><a href="/de/" lang="de" hreflang="de">Deutsch</a><a href="/tr/" lang="tr" hreflang="tr">Türkçe</a><a href="/id/" lang="id" hreflang="id">Bahasa Indonesia</a><a href="/hi/" lang="hi" hreflang="hi">हिन्दी</a><a href="/bn/" lang="bn" hreflang="bn">বাংলা</a></nav></footer>
 <noscript><p>DualStrangers needs JavaScript to connect you with people.</p></noscript>
 </body>
 </html>
