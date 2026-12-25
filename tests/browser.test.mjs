@@ -189,7 +189,7 @@ test('search engines: unique titles, canonical links, valid structured data, no 
     assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 168, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 28);
+  assert.equal(seen.size, 29);
   for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 10, 'every language lists all others and x-default'); }
   const page = await (await fetch(BASE + '/admin/login/')).text(), v = page.match(/login\.js(\?v=\w{10})"/)[1], js = await (await fetch(BASE + '/assets/js/admin/core.js')).text();
   assert.ok(js.includes(`from '/config.js${v}'`) && !/from '[^']+\.js'/.test(js), 'every import carries the version'); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
@@ -209,5 +209,14 @@ test('no page errors, CSP violations or console errors anywhere', () => assert.d
 
 test('the daily search check passes on this build', async () => {
   const { execFile } = await import('node:child_process'), out = await new Promise(r => execFile('node', [new URL('../scripts/seo-check.mjs', import.meta.url).pathname, BASE], (e, o) => r(o)));
-  assert.match(out, /All good: 28 pages/);
+  assert.match(out, /All good: 29 pages/);
+});
+
+test('the start screen fits every window without inner scrollbars', async () => {
+  for (const [width, height] of [[930, 900], [1024, 768], [1180, 820], [1440, 900], [768, 1024], [390, 844], [320, 640]]) for (const u of ['/video/', '/text/']) {
+    const p = await person({ viewport: { width, height } }); await p.goto(BASE + u); await p.getByRole('button', { name: 'Start', exact: true }).waitFor(); await p.waitForTimeout(500);
+    const o = await p.evaluate(() => { const e = document.querySelector('.overlay'), clash = [...document.querySelectorAll('.segments span')].some(x => x.scrollWidth > x.clientWidth); return { side: e.scrollWidth - e.clientWidth, down: e.scrollHeight - e.clientHeight, page: document.documentElement.scrollWidth - innerWidth, clash }; });
+    assert.ok(o.side <= 0 && o.page <= 0 && !o.clash && (height < 700 || o.down <= 0), `${u} at ${width}x${height}: ${JSON.stringify(o)}`);
+    if (width === 930 || width === 320) await shot(p, `fit-${width}${u.replaceAll('/', '-')}`); await p.context().close();
+  }
 });

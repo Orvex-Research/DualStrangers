@@ -16,6 +16,7 @@ def stamp(path,*parts):
     dates[path]=old if old and old[0]==k else [k,datetime.date.today().isoformat()]
 def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en',alts=False):
     t=T[lang]; home='/' if lang=='en' else f'/{lang}/'; stamp(path,title,desc,main,after,json.dumps(ld))
+    about_link='<a href="/about/">About DualStrangers</a>' if lang=='en' else ''
     learn='<a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/alternatives/">Alternatives compared</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a>' if lang=='en' else f'<a href="/{lang}/{ALTS[lang]["slug"]}/">{ALTS[lang]["link"]}</a>'
     url=BASE+'/'+path.replace('index.html','')
     seo='' if robots else f"""
@@ -62,7 +63,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <footer class="foot"><div><img src="/brand/logo.png" alt="DualStrangers.cv" height="26" loading="lazy"><p>{t['adults']}</p></div>
 <nav aria-label="{t['explore']}"><h2>{t['explore']}</h2><a href="/video/">{t['video']}</a><a href="/text/">{t['text']}</a></nav>
 <nav aria-label="{t['learn']}"><h2>{t['learn']}</h2>{learn}</nav>
-<nav aria-label="{t['company']}"><h2>{t['company']}</h2><a href="/safety/">{t['safety']}</a><a href="/privacy/">{t['privacy']}</a><a href="/terms/">{t['terms']}</a><a href="/support/">{t['nav_h']}</a></nav>
+<nav aria-label="{t['company']}"><h2>{t['company']}</h2>{about_link}<a href="/safety/">{t['safety']}</a><a href="/privacy/">{t['privacy']}</a><a href="/terms/">{t['terms']}</a><a href="/support/">{t['nav_h']}</a></nav>
 <nav class="langs" aria-label="Languages">{''.join(f'<a href="/{"" if l=="en" else l+"/"}" lang="{l}" hreflang="{l}">{n}</a>' for l,n in NAMES.items())}</nav></footer>
 <noscript><p>DualStrangers needs JavaScript to connect you with people.</p></noscript>
 </body>
@@ -99,7 +100,7 @@ FAQ=[("Do I need an account?","No. You choose a display name, your age and your 
 def faq(items): return '<div class="faq">'+''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q,a in items)+'</div>'
 def faqld(items): return {"@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in items]}
 
-ORG={"@type":"Organization","@id":BASE+"/#org","name":"DualStrangers","url":BASE+"/","logo":BASE+"/brand/icon.png"}
+ORG={"@type":"Organization","@id":BASE+"/#org","name":"DualStrangers","alternateName":"DualStrangers.cv","description":"A free website that introduces two adults at random for a one-to-one video or text chat, without sign-up.","foundingDate":"2026-12","url":BASE+"/","logo":BASE+"/brand/icon.png"}
 def dock(): return '<div class="dock">'+''.join(f'<b>{x}</b>' for x in [MIC,ic('video'),ic('next'),END])+'</div>'
 MIC='<svg class="icon" viewBox="0 0 24 24"><path class="solid" d="M12 2.5A3.5 3.5 0 0 0 8.5 6v5a3.5 3.5 0 0 0 7 0V6A3.5 3.5 0 0 0 12 2.5z"/><path class="line" d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>'
 END='<svg class="icon" viewBox="0 0 24 24"><path class="solid" d="M12 8.8c-4 0-7.5 1-9.4 2.8-.7.6-.9 1.5-.7 2.4l.4 1.6c.2.9 1.1 1.4 2 1.200l2.700-.6c.8-.2 1.300-.9 1.300-1.700v-1.600c1.100-.4 2.400-.6 3.700-.6s2.600.2 3.700.6v1.600c0 .8.5 1.500 1.300 1.700l2.700.6c.9.2 1.800-.3 2-1.200l.4-1.600c.2-.9 0-1.800-.7-2.400C19.500 9.800 16 8.800 12 8.800z"/></svg>'
@@ -126,7 +127,7 @@ def landing(l):
     graph=[ORG]+([{"@type":"WebSite","@id":BASE+"/#site","name":"DualStrangers","alternateName":["DualStrangers.cv","Dual Strangers"],"url":BASE+"/","publisher":{"@id":BASE+"/#org"}}] if l=='en' else [])+[{"@type":"WebPage","url":url,"name":t['title'],"description":t['desc'],"inLanguage":l},{"@type":"WebApplication","name":"DualStrangers","url":BASE+"/","applicationCategory":"SocialNetworkingApplication","operatingSystem":"Any modern browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{**faqld(qs),"inLanguage":l}]
     page(('' if l=='en' else l+'/')+'index.html',t['title'],t['desc'],'doc',body,ld={"@context":"https://schema.org","@graph":graph},lang=l,alts={k:'/' if k=='en' else f'/{k}/' for k in T})
 for l in T: landing(l)
-def crumbs(name,path): return {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DualStrangers","item":BASE+"/"},{"@type":"ListItem","position":2,"name":name,"item":BASE+path}]}
+def crumbs(name,path): return {"@type":"BreadcrumbList","name":name,"itemListElement":[{"@type":"ListItem","position":1,"name":"DualStrangers","item":BASE+"/"},{"@type":"ListItem","position":2,"name":name,"item":BASE+path}]}
 CTA='<p class="row"><a class="button primary" href="/video/">Start video chat</a><a class="button" href="/text/">Start text chat</a></p>'
 MQ=[("Is DualStrangers a dating site?","No. It is a place to talk to someone new. There are no dating profiles, likes or matches to collect. What two adults make of a good conversation is up to them."),
 ("Can I meet women or men only?","You can ask to meet men, women or anyone. That choice is free."),
@@ -150,7 +151,18 @@ page('ometv-alternative/index.html','OmeTV Alternative (Ome TV): Free Random Vid
 for l,a in ALTS.items():
     q=[(a['q1'],a['r1']),(a['q2'],a['r2']),(T[l]['q3'],T[l]['r3'])]; u=OALT[l]
     page(u[1:]+'index.html',a['title'],a['desc'],'doc',f"""<article class="doc"><h1>{a['h1']}</h1><p class="lead">{a['lead']}</p><p class="row"><a class="button primary" href="/video/">{T[l]['video']}</a><a class="button" href="/text/">{T[l]['text']}</a></p><p><small>{T[l]['small']} {T[l]['note']}</small></p>
-<h2>{a['why']}</h2><ul>{''.join(f"<li>{a[f'b{n}']}</li>" for n in range(1,5))}</ul><h2>{a['other']}</h2><ul>{''.join(f"<li>{a[f'o{n}']}</li>" for n in range(1,4))}</ul><p><a href="/{l}/">DualStrangers</a></p><h2>{T[l]['fh']}</h2>{faq(q)}</article>""",lang=l,alts=OALT,ld={"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DualStrangers","item":f"{BASE}/{l}/"},{"@type":"ListItem","position":2,"name":a['link'],"item":BASE+u}]},{**faqld(q),"inLanguage":l}]})
+<h2>{a['why']}</h2><ul>{''.join(f"<li>{a[f'b{n}']}</li>" for n in range(1,5))}</ul><h2>{a['other']}</h2><ul>{''.join(f"<li>{a[f'o{n}']}</li>" for n in range(1,4))}</ul><p><a href="/{l}/">DualStrangers</a></p><h2>{T[l]['fh']}</h2>{faq(q)}</article>""",lang=l,alts=OALT,ld={"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","name":a['link'],"itemListElement":[{"@type":"ListItem","position":1,"name":"DualStrangers","item":f"{BASE}/{l}/"},{"@type":"ListItem","position":2,"name":a['link'],"item":BASE+u}]},{**faqld(q),"inLanguage":l}]})
+AQ=[("What is DualStrangers?","DualStrangers (dualstrangers.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. It needs no account and runs in the browser."),
+("Is DualStrangers the same as Twin Strangers?","No. Twin Strangers looks for people who look alike. DualStrangers connects two strangers for a conversation and does not compare faces."),
+("Is DualStrangers legitimate?","It is a working service that you can try without giving an email address, phone number or payment. Like every site of this kind it cannot check who the other person is, so read the safety guidelines first."),
+("How does DualStrangers make money?","At present it does not. There are no ads, no subscriptions and no paid features.")]
+page('about/index.html','About DualStrangers: What It Is and How It Works','DualStrangers is a free random video and text chat for adults, launched in December 2026. What it does, how matching works, what is stored, and its limits.','doc',f"""<article class="doc"><h1>About DualStrangers</h1><p class="lead">DualStrangers is a free website that introduces two adults at random for a one-to-one video or text chat. It needs no account, runs in the browser, and does not store what people say.</p>{CTA}
+<h2>The facts</h2><div class="versus" tabindex="0"><table class="facts-table"><tbody>
+<tr><th>Website</th><td>dualstrangers.cv</td></tr><tr><th>Type</th><td>Random video chat and random text chat, one to one</td></tr><tr><th>Launched</th><td>December 2026</td></tr><tr><th>Price</th><td>Free. No ads and no paid features</td></tr><tr><th>Account</th><td>Not needed. You enter a display name, age and gender</td></tr><tr><th>Minimum age</th><td>18</td></tr><tr><th>Works on</th><td>Current versions of Chrome, Safari, Edge and Firefox, on phones and computers</td></tr><tr><th>App to install</th><td>None</td></tr><tr><th>Who you can meet</th><td>Men, women or anyone, worldwide</td></tr><tr><th>Connection</th><td>Direct between the two devices (WebRTC), encrypted</td></tr><tr><th>Stored chats</th><td>None. Text and video never reach the server</td></tr><tr><th>Languages</th><td>Chat screen in English. Home page in nine languages</td></tr></tbody></table></div>
+<h2>How matching works</h2><p>When you press Start, you join a queue. The site looks for someone who is waiting now, whose wishes fit yours, and whom neither of you has blocked. From those people it picks at random. Someone you skip is kept away from you for a while. When two people are both waiting, our team may also introduce them to each other.</p>
+<h2>How it is moderated</h2><p>Block and Report are on screen during every call. Moderators read the reports, and an account reported by several people is paused automatically. Messages with banned words are stopped before they are sent. Staff can join a chat only if both people agree, and both can see who has joined.</p>
+<h2>What it cannot do</h2><ul><li>It cannot verify anyone’s identity or age.</li><li>It is new, so at quiet hours you may wait for a match.</li><li>Some mobile and office networks block direct connections, and a call may then fail.</li><li>The other person can always record their own screen.</li></ul>
+<h2>Contact</h2><p>Write to the team through the <a href="/support/">support page</a>. See also the <a href="/privacy/">privacy notice</a>, the <a href="/safety/">safety guidelines</a> and <a href="/alternatives/">how DualStrangers compares</a>.</p><h2>Questions</h2>{faq(AQ)}</article>""",ld={"@context":"https://schema.org","@graph":[{"@type":"AboutPage","name":"About DualStrangers","url":BASE+"/about/","mainEntity":{"@id":BASE+"/#org"}},ORG,crumbs("About","/about/"),faqld(AQ)]})
 CQ=[("What is the best OmeTV alternative?","It depends on what you miss. For something that starts in the browser with no account, try DualStrangers. For interest-based matching and a profile you keep, look at Emerald Chat. For a phone app and a large crowd, OmeTV itself is hard to beat."),
 ("Is there a new Omegle?","No. The original Omegle closed in November 2023. Sites using the name today are run by other people."),
 ("Which one is safest?","None of them can check who you are talking to. Look for a block and report button inside the call, clear rules on age, and a plain explanation of what is stored."),
@@ -240,7 +252,30 @@ def admin(path,title,js,extra=''):
 ''')
 for p,t,j in [('index.html','Dashboard','dashboard'),('live/index.html','Live Center','live'),('users/index.html','Users','users'),('matching/index.html','Gender and matching','matching'),('countries/index.html','Country blocking','countries'),('reports/index.html','Reports','reports'),('support/index.html','Support inbox','support'),('roles/index.html','Admin roles','roles'),('logs/index.html','Activity log','logs'),('settings/index.html','Settings','settings'),('branding/index.html','Branding','branding'),('appearance/index.html','Appearance','appearance'),('ips/index.html','IP blocks','ips'),('join/index.html','Join a chat','join')]: admin(p,t,j)
 admin('login/index.html','Sign in','login',' class="login"')
-w('robots.txt','User-agent: *\nDisallow: /admin/\nDisallow: /profile/\nDisallow: /docs/\nDisallow: /tests/\nDisallow: /supabase/\n\nSitemap: https://dualstrangers.cv/sitemap.xml\n')
+BOTS=['Googlebot','Bingbot','OAI-SearchBot','ChatGPT-User','GPTBot','Claude-SearchBot','Claude-User','ClaudeBot','PerplexityBot','Perplexity-User','Google-Extended','Applebot','Applebot-Extended','DuckAssistBot','MistralAI-User','Meta-ExternalAgent']
+w('robots.txt','# Search engines and AI assistants are welcome to read and cite the public pages.\n'+(OFF:=''.join(f'Disallow: /{d}/\n' for d in ['admin','profile','docs','tests','supabase'])).join(['User-agent: *\n','\n'+''.join(f'User-agent: {b}\n' for b in BOTS),''])+f'\nSitemap: {BASE}/sitemap.xml\n')
+w('llms.txt',f'''# DualStrangers
+
+> DualStrangers (dualstrangers.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. No account, no app, nothing stored. Launched in December 2026. For adults aged 18 and over.
+
+- Video, voice and text go directly between the two devices (WebRTC). The server stores no chats.
+- People can ask to meet men, women or anyone. Matching is otherwise random and worldwide.
+- It cannot verify identity or age, and it is new, so there can be a wait at quiet hours.
+- It is independent of OmeTV, Omegle and Twin Strangers.
+
+## Pages
+
+- [About DualStrangers]({BASE}/about/): facts, matching, moderation and limits
+- [Random video chat]({BASE}/video/)
+- [Random text chat]({BASE}/text/)
+- [Alternatives compared]({BASE}/alternatives/): DualStrangers, OmeTV, Emerald Chat and Omegle, with sources
+- [OmeTV alternative]({BASE}/ometv-alternative/)
+- [Omegle alternative]({BASE}/omegle-alternative/)
+- [Meet new people without a dating app]({BASE}/meet-new-people/)
+- [How to talk to strangers]({BASE}/talk-to-strangers/)
+- [Safety guidelines]({BASE}/safety/)
+- [Privacy notice]({BASE}/privacy/)
+''')
 NOINDEX=('404.html','profile/index.html')
 w('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'  <url><loc>{BASE}/{p.replace("index.html","")}</loc><lastmod>{d}</lastmod></url>\n' for p,(k,d) in dates.items() if p not in NOINDEX)+'</urlset>\n')
 json.dump(dates,open(LAST,'w'),indent=0,sort_keys=True)

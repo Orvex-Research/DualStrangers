@@ -24,7 +24,7 @@ function isSecret(key) {
 }
 
 // The rest of the repository (docs, SQL, tests) is not part of the website.
-const SITE = ['404.html', '5b1f0c7e2a9d4e38b6c0f1d2a7e94c13.txt', 'bn', 'de', 'es', 'favicon.ico', 'fr', 'hi', 'id', 'meet-new-people', 'pt', 'tr', 'CNAME', 'admin', 'alternatives', 'assets', 'index.html', 'manifest.webmanifest', 'ometv-alternative', 'omegle-alternative', 'privacy', 'profile', 'robots.txt', 'safety', 'sitemap.xml', 'support', 'talk-to-strangers', 'terms', 'text', 'video'];
+const SITE = ['404.html', '5b1f0c7e2a9d4e38b6c0f1d2a7e94c13.txt', 'about', 'bn', 'de', 'es', 'favicon.ico', 'fr', 'hi', 'id', 'meet-new-people', 'pt', 'tr', 'CNAME', 'admin', 'alternatives', 'assets', 'index.html', 'llms.txt', 'manifest.webmanifest', 'ometv-alternative', 'omegle-alternative', 'privacy', 'profile', 'robots.txt', 'safety', 'sitemap.xml', 'support', 'talk-to-strangers', 'terms', 'text', 'video'];
 
 export async function build(env, out) {
   const root = fileURLToPath(new URL('..', import.meta.url)), config = makeConfig(env);

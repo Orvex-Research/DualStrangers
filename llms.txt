@@ -1,0 +1,21 @@
+# DualStrangers
+
+> DualStrangers (dualstrangers.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. No account, no app, nothing stored. Launched in December 2026. For adults aged 18 and over.
+
+- Video, voice and text go directly between the two devices (WebRTC). The server stores no chats.
+- People can ask to meet men, women or anyone. Matching is otherwise random and worldwide.
+- It cannot verify identity or age, and it is new, so there can be a wait at quiet hours.
+- It is independent of OmeTV, Omegle and Twin Strangers.
+
+## Pages
+
+- [About DualStrangers](https://dualstrangers.cv/about/): facts, matching, moderation and limits
+- [Random video chat](https://dualstrangers.cv/video/)
+- [Random text chat](https://dualstrangers.cv/text/)
+- [Alternatives compared](https://dualstrangers.cv/alternatives/): DualStrangers, OmeTV, Emerald Chat and Omegle, with sources
+- [OmeTV alternative](https://dualstrangers.cv/ometv-alternative/)
+- [Omegle alternative](https://dualstrangers.cv/omegle-alternative/)
+- [Meet new people without a dating app](https://dualstrangers.cv/meet-new-people/)
+- [How to talk to strangers](https://dualstrangers.cv/talk-to-strangers/)
+- [Safety guidelines](https://dualstrangers.cv/safety/)
+- [Privacy notice](https://dualstrangers.cv/privacy/)
