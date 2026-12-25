@@ -1,5 +1,6 @@
 // Admin shell. The server checks the role on every call; hiding menu items here is only for clarity.
 import config from '/config.js';
+import { applyTheme } from '../theme.js';
 import { countryName, flag } from '../countries.js';
 import { h, fill, $, icon, act, toError, toast, dialog, field, select, when } from '../lib.js';
 
@@ -24,7 +25,7 @@ export async function admin(title, permission, render) {
   if (!data.session) return location.replace('/admin/login/?next=' + encodeURIComponent(location.pathname + location.search));
   try {
     const who = await rpc('admin_me'); if (!who) { await sb.auth.signOut({ scope: 'local' }); return location.replace('/admin/login/?denied=1'); }
-    Object.assign(me, who);
+    Object.assign(me, who); sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle().then(({ data }) => data && applyTheme(data.value));
     const links = NAV.filter(n => can(n[3])).map(([href, label, ic]) => h('a', { href, 'aria-current': location.pathname === href ? 'page' : null, title: label }, icon(ic), h('span', label)));
     document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', h('img', { src: '/brand/icon.png', alt: '', width: 32, height: 32 }), h('div', 'DualStrangers', h('small', 'Admin console'))), links, h('div.who', h('span.avatar', me.display_name.charAt(0).toUpperCase()), h('div', me.display_name, h('small', ROLES[me.role]))),
       modeButton(), h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '/admin/login/'; } }, icon('out'), h('span', 'Sign out'))));
@@ -50,7 +51,8 @@ export async function live(tables, load) {
 export { countryName };
 export const place = c => h('span', flag(c) && flag(c) + ' ', countryName(c));
 export const statusPill = s => h('span.pill', { class: { active: 'ok', suspended: 'warn', banned: 'bad' }[s] ?? '' }, { active: 'Active', suspended: 'Suspended', banned: 'Banned', deleted: 'Deleted' }[s] ?? s);
-export const table = (heads, rows, empty, cls = '') => rows.length ? h('div.scroll', { class: cls }, h('table', h('thead', h('tr', heads.map(x => h('th', x)))), h('tbody', rows))) : h('p.none', empty);
+// On phones each row becomes a card; data-label names its values there.
+export const table = (heads, rows, empty, cls = '') => { for (const row of rows) [...row.children].forEach((c, i) => { c.dataset.label = heads[i] ?? ''; }); return rows.length ? h('div.scroll', { class: cls }, h('table', h('thead', h('tr', heads.map(x => h('th', x)))), h('tbody', rows))) : h('p.none', empty); };
 export const userLink = (id, name) => id ? h('button.link', { type: 'button', onclick: act(() => openUser(id)) }, name) : (name ?? 'Deleted user');
 export const CATEGORIES = { underage: 'May be under 18', nudity: 'Nudity or sexual content', harassment: 'Harassment', hate: 'Hate', violence: 'Violence or threats', scam: 'Scam or spam', impersonation: 'Impersonation', wrong_gender: 'Not the gender they chose', other: 'Other' };
 

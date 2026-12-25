@@ -76,14 +76,15 @@ test('text: goes browser to browser, is cleared for the next stranger, and can b
   await b.keyboard.press('Enter'); await a.locator('.theirs p', { hasText: 'x' }).waitFor();
   assert.ok(requests.length > 5 && !requests.some(r => r.includes('pineapple')), 'the text never reaches a server');
   assert.equal(await a.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes('pineapple')), false, 'nor browser storage');
-  await a.getByRole('button', { name: 'Next' }).click(); await b.locator('.hint', { hasText: 'has ended' }).waitFor();
-  assert.equal(await b.evaluate(() => document.body.dataset.phase), 'ended', 'text chat waits, so the last chat can still be reported');
+  await a.getByRole('button', { name: 'Next' }).click(); await phase(b, 'searching');
+  assert.ok(await b.getByRole('button', { name: /^Report/ }).isEnabled(), 'the last person can still be reported while the next is found');
   const c = await person(); await c.goto(BASE + '/text/'); await onboard(c, 'Fin', 'male'); await phase(c, 'connected'); const other = await Promise.any([a, b].map(p => phase(p, 'connected').then(() => p)));
   assert.equal(await other.locator('.bubbles', { hasText: 'pineapple' }).count(), 0, 'cleared for the new stranger');
   await c.fill('.message-input', 'buy my coins'); await c.keyboard.press('Enter'); await other.locator('.theirs p', { hasText: 'coins' }).waitFor();
+  await (other === a ? b : a).getByRole('button', { name: 'End', exact: true }).click(); await phase(other === a ? b : a, 'idle'); // nobody else is left to be matched with
   await other.getByRole('button', { name: 'Report' }).click(); await other.selectOption('#r-cat', 'scam'); await other.check('#r-attach'); await shot(other, 'report'); await other.getByRole('button', { name: 'Send report' }).click(); await other.locator('.toast', { hasText: 'Report sent' }).waitFor();
   assert.match(sql(`select evidence::text from public.reports order by id desc limit 1`), /buy my coins/);
-  await phase(c, 'ended'); await a.context().close(); await b.context().close(); await c.context().close();
+  await phase(c, 'searching'); await a.context().close(); await b.context().close(); await c.context().close();
   for (let i = 0; i < 20 && sql(`select count(*) from public.active_session_members`) !== '0'; i++) await new Promise(r => setTimeout(r, 200));
   assert.equal(sql(`select count(*) from public.active_session_members`), '0', 'blocking ended the session');
 });
@@ -169,7 +170,7 @@ test('devices: a missing microphone or camera does not stop anyone; colours foll
   setting('theme', 'sunset'); const only = async (p, kind) => p.addInitScript(kind => { const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = c => { if (!kind || (kind === 'video' ? c.audio : c.video)) return Promise.reject(new DOMException('', 'NotFoundError')); return real(c); }; }, kind);
   const [x, y, z] = await Promise.all([person(), person(), person()]); await only(x, 'video'); await only(y, 'audio'); await only(z, null); await Promise.all([x, y, z].map(p => p.goto(BASE + '/video/')));
   await onboard(z, 'Zed', 'male'); await z.locator('dialog', { hasText: 'No camera found' }).waitFor(); await shot(z, 'no-camera');
-  assert.equal((await z.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))).trim(), '#c9341f');
+  assert.equal((await z.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))).trim(), 'rgb(201, 52, 31)');
   await onboard(x, 'Vic', 'male'); await onboard(y, 'Aud', 'female'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
   await y.waitForFunction(() => document.querySelector('video.remote').videoWidth > 0); assert.deepEqual(await x.evaluate(() => document.querySelector('video.remote').srcObject.getTracks().map(t => t.kind)), ['audio']);
   await Promise.all([x, y, z].map(p => p.context().close())); setting('theme', 'ocean');
@@ -267,8 +268,8 @@ test('reload keeps the call and the chat; leaving the page ends it', async () =>
     await who.locator('.bubbles p', { hasText: 'before reload' }).waitFor(); assert.ok(!/^00:0[01]$/.test(await who.locator('.timer').textContent()), 'the clock goes on'); assert.equal(await who.evaluate(() => sessionStorage.getItem('ds-resume')), null);
     await who.fill('.message-input', 'after ' + (who === x)); await who.keyboard.press('Enter'); await peer.locator('.theirs', { hasText: 'after ' + (who === x) }).waitFor();
   }
-  assert.equal(sql(`select count(*) from public.video_sessions where status <> 'ended'`), '1', 'still the same session'); await x.goto(BASE + '/safety/'); await phase(y, 'ended', 8000);
-  const z = await person(); await z.goto(BASE + '/video/'); await onboard(z, 'Zoe', 'female'); await Promise.all([phase(z, 'connected'), phase(y, 'connected')]); await z.goto('about:blank'); await y.locator('.peer-note', { hasText: 'Zoe is reconnecting' }).waitFor(); await phase(y, 'ended', 19000); await z.context().close(); await Promise.all([x, y].map(p => p.context().close()));
+  assert.equal(sql(`select count(*) from public.video_sessions where status <> 'ended'`), '1', 'still the same session'); await x.goto(BASE + '/safety/'); await phase(y, 'searching', 8000);
+  const z = await person(); await z.goto(BASE + '/video/'); await onboard(z, 'Zoe', 'female'); await Promise.all([phase(z, 'connected'), phase(y, 'connected')]); await z.goto('about:blank'); await y.locator('.peer-note', { hasText: 'Zoe is reconnecting' }).waitFor(); await phase(y, 'searching', 19000); await z.context().close(); await Promise.all([x, y].map(p => p.context().close()));
 });
 
 test('emergency: a caller asks for help, staff speak at once without seeing them, then end the chat', async () => {
@@ -279,4 +280,28 @@ test('emergency: a caller asks for help, staff speak at once without seeing them
   for (const p of [x, y]) await p.getByRole('button', { name: 'Let them see and hear us' }).click(); await a.waitForFunction(() => { const v = [...document.querySelectorAll('.support-panes video')]; return v.length === 3 && v.every(e => e.videoWidth > 0); });
   await a.getByRole('button', { name: 'End their chat' }).click(); await Promise.all([phase(x, 'ended'), phase(y, 'ended')]); for (const p of [x, y]) { await p.locator('h1', { hasText: 'A moderator ended' }).waitFor(); await p.getByRole('button', { name: 'Find someone new' }).click(); } await x.waitForTimeout(4000); assert.equal(await x.evaluate(() => document.body.dataset.phase), 'searching', 'they are not put back together');
   await Promise.all([x, y, a].map(p => p.context().close())); sql('delete from public.video_queue');
+});
+
+test('call screen: menu and chat only when they are useful, next person at once, colours follow the admin', async () => {
+  const [x, y] = await Promise.all([person(), person()]); await Promise.all([x, y].map(p => p.goto(BASE + '/video/'))); await onboard(x, 'Kim', 'female');
+  const seen = (p, q) => p.evaluate(q => { const e = document.querySelector(q), b = e.getBoundingClientRect(), c = getComputedStyle(e); return c.visibility === 'visible' && +c.opacity > .5 && b.width > 0 && b.bottom > 0 && b.left < innerWidth; }, q);
+  await phase(x, 'searching'); await x.waitForTimeout(800); assert.deepEqual([await seen(x, '.top'), await seen(x, '.chat-panel')], [false, false]); assert.equal(await x.locator('.searching button').count(), 0); await shot(x, 'finding');
+  await onboard(y, 'Lou', 'male'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]); await x.waitForTimeout(800); assert.deepEqual([await seen(x, '.top'), await seen(x, '.chat-panel')], [false, true]); await shot(x, 'incall');
+  const was = await x.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'));
+  const old = sql(`select value::text from public.platform_settings where key = 'theme'`); setting('theme', 'emerald');
+  await x.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await x.waitForFunction(w => getComputedStyle(document.documentElement).getPropertyValue('--accent') !== w, was); await x.waitForTimeout(1000); assert.equal((await x.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'))).trim(), 'rgb(10, 117, 71)'); sql(`update public.platform_settings set value = '${old}' where key = 'theme'`);
+  await y.getByRole('button', { name: 'End', exact: true }).click(); await phase(y, 'idle'); await y.waitForTimeout(800); assert.equal(await seen(y, '.top'), true, 'the menu is back'); assert.equal(await seen(y, '.chat-panel'), false); await phase(x, 'searching');
+});
+
+test('phones: no page is wider than the screen, admin menu stays slim', async () => {
+  const a = await signIn(); await a.setViewportSize({ width: 375, height: 780 }); const wide = [];
+  for (const u of ['', 'live/', 'users/', 'reports/', 'support/', 'matching/', 'countries/', 'ips/', 'roles/', 'logs/', 'appearance/', 'branding/', 'settings/']) {
+    await a.goto(BASE + '/admin/' + u); await a.locator('.panel, .stats').first().waitFor(); await a.waitForTimeout(350);
+    const m = await a.evaluate(() => ({ w: document.documentElement.scrollWidth, side: document.querySelector('.side').offsetHeight, thin: [...document.querySelectorAll('td')].filter(t => t.offsetWidth && t.offsetWidth < 60).length }));
+    if (m.w > 375 || m.side > 70 || m.thin) wide.push([u, m]); if (['', 'users/', 'live/'].includes(u)) await shot(a, 'ph-' + (u.slice(0, -1) || 'dash'));
+  }
+  const p = await person(); await p.setViewportSize({ width: 360, height: 740 });
+  for (const u of ['/', '/bn/', '/de/', '/alternatives/', '/ometv-alternative/', '/privacy/', '/support/', '/video/', '/text/']) { await p.goto(BASE + u); await p.waitForTimeout(300); const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 360) wide.push([u, w]); }
+  assert.deepEqual(wide, []); await p.goto(BASE + '/'); await p.waitForTimeout(500); await shot(p, 'ph-home'); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1200); await shot(p, 'ph-talks');
+  await p.setViewportSize({ width: 1280, height: 800 }); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(p, 'talks'); const n = await p.evaluate(() => [...document.querySelectorAll('.talks li')].findIndex(l => l.classList.contains('on'))); await p.locator('.arrow.next').click(); await p.waitForFunction(n => !document.querySelectorAll('.talks li')[n].classList.contains('on'), n);
 });

@@ -3,7 +3,7 @@
 # The results are committed, so publishing needs no Python.
 import os,sys,json,hashlib,datetime,re
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.dont_write_bytecode=True
-from lang import T,NAMES
+from lang import T,NAMES,TALKS
 from alt import A as ALTS
 root=os.path.dirname(os.path.dirname(HERE))
 def w(p,s):
@@ -16,8 +16,16 @@ LAST=os.path.join(HERE,'lastmod.json'); seen=json.load(open(LAST)) if os.path.ex
 def stamp(path,*parts):
     k=hashlib.sha256('\n'.join(map(str,parts)).encode()).hexdigest()[:16]; old=seen.get(path)
     dates[path]=old if old and old[0]==k else [k,datetime.date.today().isoformat()]
+def named(html):
+    # Puts each column's heading on its cells, for the phone layout.
+    def one(m):
+        t=m.group(0); hs=re.findall(r'<th>(.*?)</th>',re.search(r'<thead>.*?</thead>',t,re.S).group(0))[1:]
+        def row(x):
+            it=iter(hs); return re.sub(r'<td>',lambda _:f'<td data-label="{next(it)}">',x.group(0))
+        return re.sub(r'<tr>.*?</tr>',row,t,flags=re.S)
+    return re.sub(r'<table><thead>.*?</table>',one,html,flags=re.S)
 def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en',alts=False):
-    t=T[lang]; home='/' if lang=='en' else f'/{lang}/'; stamp(path,title,desc,main,after,json.dumps(ld))
+    main=named(main); t=T[lang]; home='/' if lang=='en' else f'/{lang}/'; stamp(path,title,desc,main,after,json.dumps(ld))
     here='/'+path.replace('index.html','')
     nav=''.join(f'<a href="{u}"{" aria-current=page" if u==here else ""}>{ic(i)}<span>{t[k]}</span></a>' for u,i,k in [('/video/','video','nav_v'),('/text/','text','nav_t'),('/safety/','shield','nav_s'),('/support/','user','nav_h')])
     about_link='<a href="/about/">About DualStrangers</a>' if lang=='en' else ''
@@ -42,7 +50,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co https://*.google-analytics.com https://www.googletagmanager.com; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{title}</title>
@@ -111,16 +119,21 @@ PA='<img src="/assets/img/person-a.svg" alt="" width="306" height="294">'; PB='<
 def landing(l):
     t=T[l]; h=lambda k:t[k]
     app=f"""<div class="app" aria-hidden="true"><div class="app-bar"><i></i><i></i><i></i><span>dualstrangers.cv</span></div><div class="scene">{PB}<div class="pip">{PA}</div>{dock()}</div><div class="talk"><p>{h('m1')}</p><p class="me">{h('m2')}</p><p>{h('m3')}</p><p class="me">{h('m4')}</p></div></div>"""
+    th,*tc=TALKS[l]; art=['Hola!','02:14','♪','?!','<svg viewBox="0 0 80 60" aria-hidden="true"><path d="M8 30h64a32 24 0 0 1-64 0zM26 22c0-6 5-6 5-12M40 22c0-6 5-6 5-12M54 22c0-6 5-6 5-12M28 57h24" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>','Hi']
+    talks=f'<section class="band"><div class="wrap talks-head"><h2>{th}</h2></div><div class="talks"><ul tabindex="0" aria-label="{th}">'+''.join(f'<li class="t{n}"><b aria-hidden="true">{g}</b><h3>{a}</h3><p>{b}</p></li>' for n,(g,(a,b)) in enumerate(zip(art,tc)))+'</ul><div class="wrap talks-nav"><button class="square arrow" type="button" aria-label="Previous"></button><span class="dots" aria-hidden="true"></span><button class="square arrow next" type="button" aria-label="Next"></button></div></div></section>'
+    hello='<div class="hello" aria-hidden="true"><div>'+('<span>Hello</span><span>Hola</span><span>Olá</span><span>Salut</span><span>Hallo</span><span>Merhaba</span><span>Halo</span><span>नमस्ते</span><span>হ্যালো</span><span>Ciao</span>'*2)+'</div></div>'
     versus="""<section class="band wrap"><h2>Not another dating app</h2><p class="lead">People meet here to talk. Sometimes it becomes a friendship or more, but nobody has to sell themselves first.</p><div class="versus"><table><thead><tr><th></th><th>DualStrangers</th><th>A typical dating app</th></tr></thead><tbody>
 <tr><th>To get started</th><td>A name, your age and your gender</td><td>An account, photos and a written profile</td></tr><tr><th>First conversation</th><td>As soon as someone is free</td><td>After you both like each other’s profile</td></tr><tr><th>Who you meet</th><td>Someone at random: men, women or anyone</td><td>People you choose from profiles</td></tr><tr><th>What stays behind</th><td>No chat history</td><td>Matches and messages in your account</td></tr><tr><th>Best for</th><td>Talking to someone new right now</td><td>Looking for a partner near you</td></tr></tbody></table></div><p><a href="/meet-new-people/">More about meeting people without an app</a></p></section>""" if l=='en' else ''
     qs=[(h(f'q{n}'),h(f'r{n}')) for n in range(1,5)]
     body=f"""<div class="landing">
 <section class="hero"><div class="wrap"><div><h1>{h('h1')}</h1><p class="lead">{h('lead')}</p><div class="row"><a class="button big white" href="/video/">{h('video')}</a><a class="button big clear" href="/text/">{h('text')}</a></div><small>{h('small')}{' '+h('note') if h('note') else ''}</small></div>{app}</div></section>
 <ul class="facts wrap">{''.join(f"<li><strong>{h(f'f{n}')}</strong><span>{h(f'f{n}s')}</span></li>" for n in range(1,5))}</ul>
+{hello}
 <section class="band wrap"><h2>{h('h2')}</h2>
 <div class="pair"><div><h3>{h('a')}</h3><p>{h('at')}</p><p><a href="/video/">{h('video')}</a></p></div><div class="field-art" aria-hidden="true"><div class="duo"><div>{PA}</div><div>{PB}</div></div></div></div>
 <div class="pair"><div><h3>{h('b')}</h3><p>{h('bt')}</p><p><a href="/text/">{h('text')}</a></p></div><div class="field-art" aria-hidden="true"><div class="paper gone"><p>{h('m1')}</p><p class="me">{h('m2')}</p><p>{h('m3')}</p></div></div></div>
 <div class="pair"><div><h3>{h('c')}</h3><p>{h('ct')}</p></div><div class="field-art" aria-hidden="true"><div class="paper"><div class="choice"><span>{h('men')}</span><span>{h('women')}</span><span>{h('anyone')}</span></div><p class="fake">{h('start')}</p></div></div></div></section>
+{talks}
 {versus}
 <section class="night"><div class="wrap"><h2>{h('n')}</h2><ul class="steps"><li>{ic('next')}<h3>{h('n1')}</h3><p>{h('n1t')}</p></li><li>{ic('user')}<h3>{h('n2')}</h3><p>{h('n2t')}</p></li><li>{ic('shield')}<h3>{h('n3')}</h3><p>{h('n3t')}</p></li></ul><p><a href="/safety/">{h('safety')}</a></p></div></section>
 <section class="band wrap"><h2>{h('fh')}</h2>{faq(qs)}</section>
@@ -221,8 +234,8 @@ page('privacy/index.html','Privacy notice | DualStrangers','What DualStrangers s
 <h2>What we store</h2><ul><li><strong>Your guest profile:</strong> an anonymous ID, display name, gender, age, and your bio and photo if you add them. The people you are matched with see your profile.</li><li><strong>Who you want to meet,</strong> so we can match you.</li><li><strong>Matches:</strong> when a match was made and how it ended. For <span data-setting="match_record_days">7</span> days we can connect a match to a report or block you make about it.</li><li><strong>Blocks, reports and support messages.</strong></li><li><strong>Connection details:</strong> when you were last online, your IP address, the country it points to and your browser type. We use them to stop abuse and to enforce blocks. They are deleted 30 days after your last visit, unless the account is banned. If the setting is on, phones that share their battery level also send that.</li></ul>
 <h2>What we do not do</h2><ul><li>We do not record calls, and nobody can watch one secretly. A staff member can see or hear a chat only after both people in it agree, and is shown to both. In an emergency, staff may speak to both people at once, without seeing, hearing or reading anything from them.</li><li>We do not receive or store your text chats, photos or voice notes. They go straight to the other person and exist only on your two open pages. If you reload by accident, your own tab keeps the text for a few seconds so that the chat can continue. Moderators see a chat only when a participant attaches a copy to a report. Your browser checks your own messages against a list of banned words. If one matches, only that word is sent to us.</li><li>We do not show your country to the people you meet. If country choice is available, it is used to match you with people who asked for it. It may also be checked to enforce regional restrictions. We count blocked attempts per country and store nothing about the person.</li><li>We do not sell your data or show third-party ads.</li></ul>
 <h2>Direct connections and your IP address</h2><p>Video, voice and text travel directly between the two devices and is encrypted. To make that possible, each device learns the other’s IP address, which can reveal an approximate location. On some networks an encrypted relay is used instead.</p>
-<h2>On your device</h2><p>Your browser keeps the sign-in for your guest account and a few preferences. Clearing your browser data removes them, and you would then start as a new guest.</p>
-<h2>Services we use</h2><p>Supabase stores the data above and handles sign-in. GitHub and Cloudflare deliver this website. They process your IP address to do so. A public STUN server from Cloudflare or Google helps set up calls.</p>
+<h2>On your device</h2><p>Your browser keeps the sign-in for your guest account, a few preferences and, unless you refuse, the Google Analytics cookies that tell a new visit from a returning one. Clearing your browser data removes them, and you would then start as a new guest.</p>
+<h2>Services we use</h2><p>Supabase stores the data above and handles sign-in. GitHub and Cloudflare deliver this website. Google Analytics counts visits: it receives the page address, your browser type, an approximate location derived from your IP address, and simple counts such as “a call started”. It never receives your name, your profile, your chats or whom you meet, and we do not use it for advertising. In Europe it starts only if you allow it. They process your IP address to do so. A public STUN server from Cloudflare or Google helps set up calls.</p>
 <h2>Keeping and deleting</h2><p>Guest accounts that are not used for <span data-setting="inactive_guest_days">90</span> days are deleted, unless they have a photo or were banned. You can delete your account yourself on your <a href="/profile/">profile page</a>. Reports are kept without your account ID so we can protect others.</p>
 <p>Questions or requests about your data: use the <a href="/support/">support page</a>.</p></article>''')
 page('terms/index.html','Terms of use | DualStrangers','The terms for using DualStrangers random video and text chat, for adults aged 18 and over.','doc','''<article class="doc"><h1>Terms of use</h1><p class="lead">By using DualStrangers you agree to these terms. If you do not agree, please do not use it.</p>

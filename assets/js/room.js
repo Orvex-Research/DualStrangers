@@ -6,13 +6,15 @@ import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, m
 import { Call, openCamera, otherCamera, cameraCount, stopStream } from './rtc.js';
 import { Thread } from './chat.js';
 import { share } from './share.js';
+import { track } from './analytics.js';
 
 const mode = document.body.dataset.mode, isVideo = mode === 'video';
 let tab = crypto.randomUUID();
 const RESUME = 'ds-resume', RESUME_MS = 25000; // a reloaded page may rejoin its chat for this long
 let phase = 'idle', run = 0, session = null, call = null, stream = null, poll, ping, clock, retry, unread = 0;
-let auto = prefs.get('auto-' + mode, isVideo), seeking = 'any', country = prefs.get('country', '');
+let auto = prefs.get('auto-' + mode, true), seeking = 'any', country = prefs.get('country', '');
 let away = null, startedAt = null, greeted = false;
+let last = null; // the person met before, who can still be reported while the next is found
 let staff = null; // { id, name, call } while a staff member is in the chat with both people's consent
 
 const remote = h('video.remote', { autoplay: true, playsInline: true }), local = h('video.local', { autoplay: true, playsInline: true, muted: true });
@@ -28,7 +30,7 @@ const c = {
   mic: btn('mic', 'Mute', () => flip('audio')), cam: btn('video', 'Camera off', () => flip('video')),
   next: btn('next', 'Next', () => next(), 'go'), stop: btn('end', 'End', () => stop(), 'stop'),
   chat: btn('text', 'Chat', () => toggleChat(), 'chat-toggle'),
-  report: btn('flag', 'Report', () => session && reportDialog(session.conversation_id, session.peer.display_name, thread.history, blocked => blocked && leave('skip', true), ['connecting', 'connected'].includes(phase) && (() => rpc('ask_staff_help', { p_session: session.id })))),
+  report: btn('flag', 'Report', () => { const s = session ?? last; if (s) reportDialog(s.conversation_id, s.peer.display_name, session ? thread.history : s.history, blocked => blocked && leave('skip', true), ['connecting', 'connected'].includes(phase) && (() => rpc('ask_staff_help', { p_session: session.id }))); }),
   block: btn('block', 'Block', () => session && confirmBox(`Block ${session.peer.display_name}?`, 'This ends the chat and you will not be matched again.', 'Block', async () => { await rpc('block_peer', { p_conversation: session.conversation_id }); ended('blocked'); })),
 };
 const IDLE = 'Messages go straight to the other person and are never saved.';
@@ -140,11 +142,15 @@ function movable(stage) {
 const canSpeak = () => state.boot.genders.find(g => g.code === state.me.gender)?.voice !== false;
 const countryPicker = () => state.boot.settings.country_matching_enabled && h('label.country', h('span', 'From'), h('select', { 'aria-label': 'Country', onchange: e => { country = e.target.value; prefs.set('country', country); } }, h('option', { value: '' }, 'Anywhere'), byName().map(([c, n]) => h('option', { value: c, selected: c === country }, n))));
 
+const radar = () => h('div.radar', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }));
 function show(next, detail) {
   phase = next;
   const live = phase === 'connecting' || phase === 'connected', busy = live || phase === 'searching';
   document.body.dataset.phase = phase; busy ? document.body.dataset.busy = '1' : delete document.body.dataset.busy;
-  c.stop.disabled = !busy; c.next.disabled = !live && phase !== 'ended'; for (const k of ['report', 'block']) c[k].disabled = !session || (k !== 'report' && !live);
+  c.stop.disabled = !busy; c.next.disabled = !live && phase !== 'ended'; c.block.disabled = !session || !live; c.report.disabled = !session && !last;
+  { const l = session || !last ? 'Report' : `Report ${last.peer.display_name}`; c.report.title = l; c.report.setAttribute('aria-label', l); }
+  // The site's menu steps aside during a call and returns afterwards.
+  document.body.classList.toggle('immersive', busy);
   c.chat.disabled = !session; controls.hidden = phase === 'idle';
   overlay.hidden = phase === 'connected' || (!isVideo && phase === 'ended');
   arrange();
@@ -153,13 +159,14 @@ function show(next, detail) {
   const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);
   if (phase === 'idle') fill(overlay, h('div.card.lobby', h('div.lobby-form', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
     seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: '/safety/' }, 'Stay safe on camera')] : h('a', { href: '/safety/' }, 'Safety guidelines'))), h('div.lobby-art', { 'aria-hidden': 'true' }, h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }))));
-  if (phase === 'searching') fill(overlay, h('div.searching', h('div.orbit', mark()), h('h1', detail ?? 'Looking for someone'), h('p', 'This can take a moment when few people are online.'), h('button.ghost', { type: 'button', onclick: act(() => stop()) }, 'Cancel')));
-  if (phase === 'connecting') fill(overlay, h('div.searching', h('div.orbit.found', mark()), h('h1', `Connecting to ${session.peer.display_name}`), h('p', detail ?? 'Setting up a direct connection.')));
+  if (phase === 'searching') fill(overlay, h('div.searching', radar(), h('h1', detail ?? 'Connecting you with someone new'), h('div.dots3', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
+  if (phase === 'connecting') { overlay.querySelector('.radar')?.classList.add('found'); if (!overlay.querySelector('.searching')) fill(overlay, h('div.searching', radar(), h('h1', 'Connecting you with someone new'), h('div.dots3', h('i'), h('i'), h('i')))); }
   if (phase === 'ended' && isVideo) fill(overlay, h('div.card', h('h1', detail), seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn('Find someone new'), autoLabel, session && h('button.ghost', { type: 'button', onclick: () => c.report.click() }, `Report ${session.peer.display_name}`), h('button.ghost', { type: 'button', onclick: () => share() }, 'Invite a friend')));
   if (phase === 'ended' && !isVideo) thread.note(detail);
 }
 
 async function start() {
+  track('chat_start');
   if (!await ensureProfile()) return;
   if (isVideo && !(stream && stream.getTracks().every(t => t.readyState === 'live'))) {
     stopStream(stream); stream = null;
@@ -206,7 +213,7 @@ async function connect(s) {
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
   ping = setInterval(beat, 15000);
-  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
+  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) track('chat_connected'); if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: playRemote,
@@ -221,19 +228,21 @@ async function connect(s) {
 on('session_ended', e => { if (session?.id === e.session_id && !e.mine) ended(e.reason); });
 function ended(reason) {
   if (phase === 'ended' || phase === 'idle' || !session) return;
-  const name = session.peer.display_name; run++; teardown();
+  const name = session.peer.display_name; run++; last = { ...session, history: [...thread.history] }; teardown();
   thread.close('This chat has ended. It is cleared when you meet someone new.');
+  // Straight on to someone new, without a stop in between.
+  if (auto && reason !== 'moderation') { if (reason !== 'failed' && reason !== 'blocked') toast(`${name} left.`); search(); return; }
   show('ended', { failed: 'The connection could not be made', timeout: `${name} lost connection`, moderation: 'A moderator ended this chat', blocked: `You blocked ${name}` }[reason] ?? `${name} left the chat`);
-  if (auto && reason !== 'moderation') { const id = run; retry = setTimeout(() => id === run && phase === 'ended' && search(), isVideo ? 1500 : 3000); }
 }
 async function leave(reason, silent, gone) { const s = session; if (!s) return; ended(silent ? 'blocked' : gone ? 'timeout' : reason); if (!silent) await rpc('leave_session', { p_session: s.id, p_reason: reason }).catch(() => {}); }
 async function next() {
+  if (session) last = { ...session, history: [...thread.history] };
   const s = session, live = phase === 'connected' || phase === 'connecting'; run++; teardown();
   if (s && live) await rpc('leave_session', { p_session: s.id, p_reason: 'skip' }).catch(() => {});
   await search();
 }
 async function stop() {
-  const s = session, was = phase; run++; teardown(); session = null;
+  const s = session, was = phase; if (s) last = { ...s, history: [...thread.history] }; run++; teardown(); session = null;
   stopStream(stream); stream = null; local.srcObject = null; thread.clear(); thread.close(IDLE); toggleChat(false); show('idle');
   if (was === 'searching') await rpc('stop_search', { p_client: tab }); else if (s) await rpc('leave_session', { p_session: s.id, p_reason: 'end' });
 }

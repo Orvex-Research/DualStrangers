@@ -1,6 +1,8 @@
 // Header, footer, notifications, support invitations and the profile form.
 import { h, fill, icon, $, toast, dialog, field, select, act, toError, when, num, AppError } from './lib.js';
 import { applyTheme } from './theme.js';
+import { startAnalytics } from './analytics.js';
+import { startMotion } from './motion.js';
 import { sb, state, on, boot, enter, hasSession, rpc, setMe, avatarUrl, uploadAvatar, removeAvatar, refreshBadges } from './api.js';
 
 export const mark = () => h('span.mark', { 'aria-hidden': 'true' }, h('i'), h('i'));
@@ -28,7 +30,10 @@ export async function page({ identity = false, footer = true, render } = {}) {
   on('support', () => refreshBadges());
   on('account', a => { if (a.status === 'ip') location.reload(); else if (a.status !== 'active') location.href = '/profile/'; });
 
-  const main = $('#main');
+  const main = $('#main'); startAnalytics(); startMotion();
+  // A colour changed in the admin console reaches open pages by itself, and fades in.
+  const recolour = async () => { if (document.visibilityState !== 'visible' || !state.boot) return; const { data } = await sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle(); if (data) applyTheme(data.value); else if (!state.me) { const b = await rpc('bootstrap').catch(() => null); if (b?.settings) applyTheme(b.settings.theme); } };
+  setInterval(() => recolour().catch(() => {}), 20000); document.addEventListener('visibilitychange', () => recolour().catch(() => {}));
   try {
     const b = await boot();
     if (b.blocked) throw new AppError(b.why === 'ip' ? 'IP_BLOCKED' : 'COUNTRY_BLOCKED');
