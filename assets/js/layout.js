@@ -26,7 +26,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
   on('support_invite', supportInvite);
   on('notification', n => { toast(n.title); refreshBadges(); });
   on('support', () => refreshBadges());
-  on('account', a => { if (a.status !== 'active') location.reload(); });
+  on('account', a => { if (a.status === 'ip') location.reload(); else if (a.status !== 'active') location.href = '/profile/'; });
 
   const main = $('#main');
   try {

@@ -11,7 +11,8 @@ const shot = async (p, name) => process.env.SHOTS && p.screenshot({ path: `${pro
 async function person(options = {}) {
   const ctx = await browser.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 800 }, ...options }), page = await ctx.newPage();
   page.setDefaultTimeout(12000);
-  page.on('pageerror', e => problems.push('pageerror: ' + e.message));
+  // Chrome reports an interrupted page animation this way when a second navigation follows quickly. Harmless.
+  page.on('pageerror', e => /^Transition was skipped/.test(e.message) || problems.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/status of (4\d\d)/.test(m.text())) problems.push('console: ' + m.text()); });
   return page;
 }
@@ -91,7 +92,7 @@ test('profile: photo upload, under-18 refusal, deletion', async () => {
   assert.ok(await p.waitForFunction(() => document.querySelector('.photo img.avatar').naturalWidth === 320));
   await p.getByRole('button', { name: 'Delete my account' }).click(); await p.fill('#del', 'DELETE'); await p.getByRole('button', { name: 'Delete account' }).click(); await p.waitForURL(BASE + '/');
   assert.equal(sql(`select count(*) from public.profiles where display_name='Fay'`), '0'); assert.equal(sql(`select count(*) from storage.objects where name like '${id}/%'`), '0');
-  await p.goto(BASE + '/text/'); await onboard(p, 'Kid', 'male', 16); await p.locator('h2', { hasText: 'suspended' }).waitFor();
+  await p.goto(BASE + '/text/'); await onboard(p, 'Kid', 'male', 16); await p.locator('h2', { hasText: 'suspended' }).waitFor(); await p.goto(BASE + '/video/'); await p.locator('h1', { hasText: 'suspended' }).waitFor(); assert.equal(await p.getByRole('button', { name: 'Start', exact: true }).count(), 0);
   await p.context().close();
 });
 
@@ -157,7 +158,7 @@ test('bad words: warned, then blocked for an hour', async () => {
   const [x, y] = await Promise.all([person(), person()]); await Promise.all([x, y].map(p => p.goto(BASE + '/text/'))); await onboard(x, 'Jo', 'male'); await onboard(y, 'Kay', 'female'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
   const say = async t => { await x.fill('.message-input', t); await x.keyboard.press('Enter'); };
   await x.waitForFunction(() => !document.querySelector('.message-input').disabled); await say('what the FUUUCK'); await x.locator('.toast.bad', { hasText: 'not allowed' }).waitFor(); await say('fine'); await y.locator('.theirs', { hasText: 'fine' }).waitFor(); assert.equal(await y.locator('.bubbles', { hasText: 'FUU' }).count(), 0);
-  await say('fuck off'); await x.locator('h1', { hasText: 'suspended' }).waitFor(); await shot(x, 'blocked-words'); await phase(y, 'ended'); await Promise.all([x, y].map(p => p.context().close()));
+  await say('fuck off'); await x.locator('h2', { hasText: 'suspended' }).waitFor(); await x.locator('p', { hasText: 'active again' }).waitFor(); await shot(x, 'blocked-words'); await x.goto(BASE + '/text/'); await x.locator('h1', { hasText: 'suspended' }).waitFor(); await phase(y, 'ended'); await Promise.all([x, y].map(p => p.context().close()));
 });
 
 test('devices: a missing microphone or camera does not stop anyone; colours follow the theme', async () => {
