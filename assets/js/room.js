@@ -46,23 +46,41 @@ page({ identity: true, render(main) {
   show('idle');
 } });
 
-// The small picture can be dragged anywhere. A click swaps small and large.
+// Your picture can be dragged anywhere. A click makes it large and small again: in a call it
+// trades places with the other person, and while waiting it simply grows to fill the screen.
+let arrange = () => {};
 function movable(stage) {
-  const at = prefs.get('self-view', { x: 1, y: 0 }), clamp = v => Math.min(1, Math.max(0, v)); let swapped = false;
+  const at = prefs.get('self-view', { x: 1, y: 0 }), clamp = v => Math.min(1, Math.max(0, v)), calm = matchMedia('(prefers-reduced-motion: reduce)'); let swapped = false;
+  const waiting = () => phase === 'searching' || phase === 'connecting';
   const place = () => { for (const p of [you, them]) { p.style.setProperty('--fx', at.x); p.style.setProperty('--fy', at.y); } };
-  const roles = () => { for (const [p, small, name] of [[you, !swapped, 'your picture'], [them, swapped, 'their picture']]) { p.classList.toggle('mini', small); if (small) { p.tabIndex = 0; p.setAttribute('role', 'button'); p.setAttribute('aria-label', `Make ${name} large. Drag or use the arrow keys to move it.`); p.title = 'Click to make it large. Drag to move it.'; } else for (const a of ['tabindex', 'role', 'aria-label', 'title']) p.removeAttribute(a); } stage.classList.toggle('swapped', swapped); };
-  const swap = () => { swapped = !swapped; roles(); };
+  const roles = () => {
+    for (const [p, small, name] of [[you, !swapped, 'your picture'], [them, swapped, 'their picture']]) {
+      p.classList.toggle('mini', small); const press = small || (p === you && waiting());
+      if (press) { p.tabIndex = 0; p.setAttribute('role', 'button'); p.setAttribute('aria-label', small ? `Make ${name} large. Drag or use the arrow keys to move it.` : `Make ${name} small`); } else for (const a of ['tabindex', 'role', 'aria-label']) p.removeAttribute(a);
+    }
+    stage.classList.toggle('swapped', swapped);
+  };
+  // One picture moves between small and full size; what is behind it is already in place.
+  const swap = () => {
+    for (const p of [you, them]) p.getAnimations().forEach(a => a.cancel());
+    const small = [you, them].find(p => p.classList.contains('mini')), full = { left: 0, top: 0, width: stage.clientWidth, height: stage.clientHeight }, box = p => ({ left: p.offsetLeft, top: p.offsetTop, width: p.offsetWidth, height: p.offsetHeight }), before = box(small);
+    swapped = !swapped; roles(); if (calm.matches) return;
+    const grows = waiting() && swapped, p = grows ? you : swapped ? them : you, [a, b] = grows ? [before, full] : [full, box(p)], px = r => ({ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto', zIndex: 4 });
+    p.animate([{ ...px(a), borderRadius: grows ? '20px' : '28px' }, { ...px(b), borderRadius: grows ? '28px' : '20px' }], { duration: 380, easing: 'cubic-bezier(.3, .7, .1, 1)' });
+  };
+  arrange = () => { if (phase === 'connected' && last !== 'connected' && swapped) swap(); if (phase === 'idle') swapped = false; last = phase; roles(); }; let last = phase;
   for (const p of [you, them]) {
     let from = null;
-    p.addEventListener('pointerdown', e => { if (!p.classList.contains('mini') || e.button || e.target.closest('.flip')) return; const b = p.getBoundingClientRect(); from = { x: e.clientX, y: e.clientY, left: b.left, top: b.top, w: b.width, h: b.height, moved: false }; p.setPointerCapture(e.pointerId); });
+    p.addEventListener('pointerdown', e => { if (!p.hasAttribute('role') || e.button || e.target.closest('.flip')) return; const b = p.getBoundingClientRect(); from = { x: e.clientX, y: e.clientY, left: b.left, top: b.top, w: b.width, h: b.height, moved: false, small: p.classList.contains('mini') }; p.setPointerCapture(e.pointerId); });
     p.addEventListener('pointermove', e => {
-      if (!from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (!from.moved && Math.hypot(dx, dy) < 7) return;
+      if (!from?.small) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (!from.moved && Math.hypot(dx, dy) < 7) return;
+      if (!from.moved) p.getAnimations().forEach(a => a.cancel());
       from.moved = true; p.classList.add('dragging'); const s = stage.getBoundingClientRect(), gap = parseFloat(getComputedStyle(p).getPropertyValue('--gap'));
       at.x = clamp((from.left + dx - s.left - gap) / (s.width - from.w - 2 * gap)); at.y = clamp((from.top + dy - s.top - gap) / (s.height - from.h - 2 * gap)); place();
     });
     const end = tap => () => { if (!from) return; const { moved } = from; from = null; p.classList.remove('dragging'); if (moved) prefs.set('self-view', at); else if (tap) swap(); };
     p.addEventListener('pointerup', end(true)); p.addEventListener('pointercancel', end(false));
-    p.addEventListener('keydown', e => { if (e.target !== p || !p.classList.contains('mini')) return; const d = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (d) { at.x = clamp(at.x + d[0]); at.y = clamp(at.y + d[1]); place(); prefs.set('self-view', at); } else if (e.key === 'Enter' || e.key === ' ') swap(); else return; e.preventDefault(); });
+    p.addEventListener('keydown', e => { if (e.target !== p || !p.hasAttribute('role')) return; const d = p.classList.contains('mini') && { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (d) { at.x = clamp(at.x + d[0]); at.y = clamp(at.y + d[1]); place(); prefs.set('self-view', at); } else if (e.key === 'Enter' || e.key === ' ') swap(); else return; e.preventDefault(); });
   }
   place(); roles();
 }
@@ -78,6 +96,7 @@ function show(next, detail) {
   c.stop.disabled = !busy; c.next.disabled = !live && phase !== 'ended'; for (const k of ['report', 'block']) c[k].disabled = !session || (k !== 'report' && !live);
   c.chat.disabled = !session; controls.hidden = phase === 'idle';
   overlay.hidden = phase === 'connected' || (!isVideo && phase === 'ended');
+  arrange();
   if (!live) { timer.hidden = true; clearInterval(clock); peerNote.hidden = true; }
   if (!session) { peerCard.replaceChildren(); fill(themBlank, icon('user')); }
   const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);

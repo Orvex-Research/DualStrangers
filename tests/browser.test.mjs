@@ -223,7 +223,12 @@ test('the start screen fits every window without inner scrollbars', async () => 
 
 test('own picture: drag anywhere, remembered, click swaps, header never jumps', async () => {
   const [x, y] = await Promise.all([person(), person({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })]); await Promise.all([x, y].map(p => p.goto(BASE + '/video/')));
-  await onboard(x, 'Lea', 'female'); await phase(x, 'searching'); await x.locator('.pane.you.mini').click(); await x.waitForTimeout(500); await shot(x, 'waiting-large'); await x.locator('.pane.them.mini').click();
+  await onboard(x, 'Lea', 'female'); await phase(x, 'searching'); await x.waitForTimeout(700);
+  // Follow every frame of a click: the picture must grow from where it is, never jump or fly in.
+  const track = () => x.evaluate(() => new Promise(done => { const p = document.querySelector('.pane.you'), out = [], t0 = performance.now(); const f = () => { const b = p.getBoundingClientRect(); out.push([b.left, b.top, b.width]); performance.now() - t0 < 700 ? requestAnimationFrame(f) : done(out); }; p.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); f(); }));
+  const smooth = (f, up) => { for (let i = 1; i < f.length; i++) assert.ok(up ? f[i][2] >= f[i - 1][2] - 1 && f[i][0] <= f[i - 1][0] + 1 : f[i][2] <= f[i - 1][2] + 1 && f[i][0] >= f[i - 1][0] - 1, JSON.stringify(f.slice(i - 1, i + 1))); };
+  const grow = await track(); smooth(grow, true); assert.ok(grow[0][2] < 330 && grow.at(-1)[2] > 600); await shot(x, 'waiting-large'); assert.equal(await x.locator('.pane.them').isVisible(), false, 'no empty box while waiting');
+  smooth(await track(), false); await x.locator('.pane.you.mini').click(); await x.waitForTimeout(500); assert.equal(await x.locator('.pane.you.mini').count(), 0); await x.locator('.pane.you').click({ position: { x: 60, y: 60 } }); await x.waitForTimeout(500); assert.equal(await x.locator('.pane.you.mini').count(), 1);
   await onboard(y, 'Max', 'male'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]); await x.waitForTimeout(600);
   const box = () => x.locator('.pane.you').boundingBox(), a = await box(); await x.mouse.move(a.x + 40, a.y + 40); await x.mouse.down(); await x.mouse.move(200, 500, { steps: 8 }); await x.mouse.up(); await x.waitForTimeout(500);
   const b = await box(); assert.ok(Math.abs(b.x - 160) < 6 && Math.abs(b.y - 460) < 6, JSON.stringify(b)); assert.ok(await x.locator('.pane.you.mini').count(), 'dragging does not swap'); await shot(x, 'dragged');
