@@ -1,5 +1,6 @@
 // Admin shell. The server checks the role on every call; hiding menu items here is only for clarity.
 import config from '/config.js';
+import { empty } from './empty.js';
 import { applyTheme } from '../theme.js';
 import { countryName, flag } from '../countries.js';
 import { h, fill, $, icon, act, toError, toast, dialog, field, select, when } from '../lib.js';
@@ -30,8 +31,8 @@ export async function admin(title, permission, render) {
     document.body.prepend(h('nav.side', { 'aria-label': 'Admin' }, h('div.name', h('img', { src: '/brand/icon.png', alt: '', width: 32, height: 32 }), h('div', 'DualStrangers', h('small', 'Admin console'))), links, h('div.who', h('span.avatar', me.display_name.charAt(0).toUpperCase()), h('div', me.display_name, h('small', ROLES[me.role]))),
       modeButton(), h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '/admin/login/'; } }, icon('out'), h('span', 'Sign out'))));
     if (!can(permission)) return fill(main, h('h1', title), h('p', 'Your role does not include this page.'), links.length ? null : h('p', 'Ask an Owner to give your role some permissions.'));
-    const head = h('div.head', h('h1', title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
-    await sb.realtime.setAuth(); await render(body, head);
+    const head = h('div.head', h('h1', h('span.glyph', icon(NAV.find(n => n[0] === location.pathname)?.[2] ?? 'live')), title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
+    await sb.realtime.setAuth(); await render(body, head); setTimeout(() => main.classList.add('settled'), 900); // later refreshes stay still
   } catch (e) { fill(main, h('h1', title), h('p', toError(e).message), h('button', { type: 'button', onclick: () => location.reload() }, 'Try again')); }
 }
 
@@ -52,7 +53,7 @@ export { countryName };
 export const place = c => h('span', flag(c) && flag(c) + ' ', countryName(c));
 export const statusPill = s => h('span.pill', { class: { active: 'ok', suspended: 'warn', banned: 'bad' }[s] ?? '' }, { active: 'Active', suspended: 'Suspended', banned: 'Banned', deleted: 'Deleted' }[s] ?? s);
 // On phones each row becomes a card; data-label names its values there.
-export const table = (heads, rows, empty, cls = '') => { for (const row of rows) [...row.children].forEach((c, i) => { c.dataset.label = heads[i] ?? ''; }); return rows.length ? h('div.scroll', { class: cls }, h('table', h('thead', h('tr', heads.map(x => h('th', x)))), h('tbody', rows))) : h('p.none', empty); };
+export const table = (heads, rows, none, cls = '') => { for (const row of rows) [...row.children].forEach((c, i) => { c.dataset.label = heads[i] ?? ''; }); return rows.length ? h('div.scroll', { class: cls }, h('table', h('thead', h('tr', heads.map(x => h('th', x)))), h('tbody', rows))) : typeof none === 'string' ? empty('log', none) : none; };
 export const userLink = (id, name) => id ? h('button.link', { type: 'button', onclick: act(() => openUser(id)) }, name) : (name ?? 'Deleted user');
 export const CATEGORIES = { underage: 'May be under 18', nudity: 'Nudity or sexual content', harassment: 'Harassment', hate: 'Hate', violence: 'Violence or threats', scam: 'Scam or spam', impersonation: 'Impersonation', wrong_gender: 'Not the gender they chose', other: 'Other' };
 
@@ -67,7 +68,7 @@ export async function openUser(id, changed) {
     h('div.row', status !== 'active' && (p.status !== 'banned' || can('users.ban')) && can('users.moderate') && h('button.primary', { type: 'button', onclick: act(async () => { await rpc('admin_set_user_status', { p_user: id, p_status: 'active', p_reason: '' }); toast(p.status === 'banned' ? 'Unbanned.' : 'Reinstated.'); await again(); }) }, p.status === 'banned' ? 'Unban' : 'Lift suspension'),
       can('users.moderate') && status === 'active' && h('button', { type: 'button', onclick: () => punish('suspended') }, 'Suspend'), can('users.ban') && status !== 'banned' && h('button.danger', { type: 'button', onclick: () => punish('banned') }, 'Ban'),
       can('users.moderate') && h('button', { type: 'button', onclick: act(async () => { const old = await rpc('admin_reset_profile', { p_user: id }); if (old) await sb.storage.from('avatars').remove([old]); toast('Name, bio and photo removed.'); await again(); }) }, 'Reset name, bio and photo'),
-      can('users.moderate') && p.gender && h('button', { type: 'button', onclick: act(fixGender) }, 'Correct gender'), can('users.ban') && u.device?.ip && h('button', { type: 'button', onclick: () => blockIp(u.device.ip, changed) }, 'Block IP'),
+      can('users.moderate') && p.gender && h('button', { type: 'button', onclick: act(fixGender) }, 'Correct gender'), can('users.ban') && h('button.danger', { type: 'button', onclick: () => deleteUsers([{ id, name: p.display_name, banned: p.status === 'banned' }], () => { d.close(); changed?.(); }) }, icon('trash'), 'Delete account'), can('users.ban') && u.device?.ip && h('button', { type: 'button', onclick: () => blockIp(u.device.ip, changed) }, 'Block IP'),
       can('support.handle') && [h('button', { type: 'button', onclick: () => inviteUser(id, p.display_name) }, 'Invite to talk'), u.online && nudge(id)])) });
   async function fixGender() {
     const { data } = await sb.from('gender_options').select('code, label').order('sort_order'), g = select(data.map(x => [x.code, x.label]), p.gender, { id: 'fix-gender' }), lock = h('input#fix-lock', { type: 'checkbox', checked: true });
@@ -77,6 +78,12 @@ export async function openUser(id, changed) {
     const why = h('textarea#why', { rows: 3, maxlength: 300 }), hours = select([['24', '24 hours'], ['72', '3 days'], ['168', '7 days'], ['720', '30 days'], ['', 'Until lifted']], '24', { id: 'hours' });
     dialog({ title: `${s === 'banned' ? 'Ban' : 'Suspend'} ${p.display_name}`, body: h('div.form', h('p', 'Any chat they are in ends now.'), s === 'suspended' && field('For how long', hours), field('Reason', why, 'The person sees this. It is also kept in the activity log.')), actions: [{ label: 'Cancel' }, { label: s === 'banned' ? 'Ban' : 'Suspend', cls: 'danger', run: async () => { await rpc('admin_set_user_status', { p_user: id, p_status: s, p_reason: why.value, p_hours: s === 'suspended' && hours.value ? +hours.value : null }); toast(s === 'banned' ? 'Banned.' : 'Suspended.'); await again(); } }] });
   }
+}
+// Removes accounts for good. The server refuses staff accounts and writes every removal to the log.
+export function deleteUsers(list, done) {
+  const why = h('input#del-why', { maxlength: 300 }), n = list.length, banned = list.some(x => x.banned);
+  dialog({ title: n === 1 ? `Delete ${list[0].name}?` : `Delete ${n} accounts?`, body: h('div.form', h('p', 'The profile, photo, settings and support chats are removed for good, and any chat they are in ends now. This cannot be undone. Reports about them stay in Reports.'), h('p.callout', banned ? 'This includes a banned account. Deleting it lifts the ban, so the person can come back as a new guest.' : 'A deleted guest can come back as a new guest. To keep someone out, use Ban or Block IP instead.'), field('Reason', why, 'Optional. Kept in the activity log.')),
+    actions: [{ label: 'Cancel' }, { label: n === 1 ? 'Delete account' : `Delete ${n} accounts`, cls: 'danger', run: async () => { const r = await rpc('admin_delete_users', { p_users: list.map(x => x.id), p_reason: why.value }); if (r.files.length) await sb.storage.from('avatars').remove(r.files); toast(`${r.deleted} ${r.deleted === 1 ? 'account' : 'accounts'} deleted.${r.skipped ? ` ${r.skipped} skipped, such as staff accounts.` : ''}`); done?.(); } }] });
 }
 // Plain words for a browser's user agent.
 export function browserName(ua = '') { const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '', b = /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /OPR/.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return [os, b].filter(Boolean).join(', ') || 'Unknown'; }

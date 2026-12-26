@@ -77,7 +77,7 @@ test('guests see no staff data and cannot call staff functions', async () => {
     admin_reports: { p_status: null, p_offset: 0 }, admin_report_update: { p_id: 1, p_status: 'open', p_note: '' }, admin_save_gender: { p_code: 'zz', p_label: 'Z', p_enabled: true, p_queue: true, p_seek: true, p_sort: 1 },
     admin_delete_gender: { p_code: 'other' }, admin_set_setting: { p_key: 'maintenance_mode', p_value: true }, admin_countries: {}, admin_set_country: { p_code: 'US', p_blocked: true },
     admin_support_inbox: {}, admin_support_accept: { p_request: uuid() }, admin_support_invite: { p_user: a.uid, p_subject: 'abc', p_message: 'x' }, admin_support_withdraw: { p_request: uuid() }, admin_support_join: { p_conv: uuid() },
-    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 }, admin_connect: { p_a: a.uid, p_b: a.uid }, admin_nudge: { p_user: a.uid, p_mode: 'video' }, admin_join_ask: { p_session: uuid() }, admin_join_state: { p_join: uuid() }, admin_speak: { p_session: uuid() },
+    admin_staff: {}, admin_assign_role: { p_email: 'x', p_role: 'owner', p_name: 'xx' }, admin_remove_role: { p_user: a.uid }, admin_set_permission: { p_role: 'support', p_permission: 'live.view', p_allowed: true }, admin_logs: { p_offset: 0 }, admin_delete_users: { p_users: [a.uid] }, admin_clear_logs: { p_days: 0 }, admin_connect: { p_a: a.uid, p_b: a.uid }, admin_nudge: { p_user: a.uid, p_mode: 'video' }, admin_join_ask: { p_session: uuid() }, admin_join_state: { p_join: uuid() }, admin_speak: { p_session: uuid() },
     admin_invite_random: { p_gender: null, p_country: null, p_kind: 'text', p_message: 'x' }, admin_set_gender: { p_user: a.uid, p_gender: 'male', p_locked: true }, admin_ip_blocks: {}, admin_set_ip: { p_network: '1.2.3.4', p_blocked: true } };
   for (const [f, args] of Object.entries(calls)) await fails(rpc(a, f, args), 'FORBIDDEN');
   const anon = client();
@@ -463,4 +463,16 @@ test('a pair separated by staff does not meet again at once; help reaches staff'
   const { x, y, session } = await pair(), z = await guest(); await fails(rpc(z, 'ask_staff_help', { p_session: session.id }), 'NOT_FOUND'); await rpc(x, 'ask_staff_help', { p_session: session.id });
   assert.equal((await owner.from('video_sessions').select('help_by').eq('id', session.id).single()).data.help_by, x.uid); await rpc(x, 'session_away', { p_session: session.id }); await rpc(z, 'session_away', { p_session: session.id });
   await rpc(owner, 'admin_end_session', { p_session: session.id, p_reason: 'test' }); await x.search(); assert.equal((await y.search()).state, 'searching'); assert.equal((await z.search()).state, 'matched');
+});
+
+test('cleanup: staff delete accounts for good, only an owner clears the log, and both leave a trace', async () => {
+  const a = await guest(), b = await guest(); await rpc(b, 'block_peer', { p_user: a.uid }).catch(() => {});
+  const staff = sql(`select user_id from public.admin_roles where role = 'owner' limit 1`);
+  const r = await rpc(owner, 'admin_delete_users', { p_users: [a.uid, staff], p_reason: 'test' }); assert.equal(r.deleted, 1); assert.equal(r.skipped, 1, 'staff accounts are never deleted here');
+  assert.equal(sql(`select count(*) from auth.users where id = '${a.uid}'`), '0'); assert.equal(sql(`select count(*) from public.profiles where id = '${b.uid}'`), '1');
+  await fails(rpc(owner, 'admin_delete_users', { p_users: [] }), 'INVALID_REQUEST');
+  assert.equal(sql(`select count(*) from public.admin_audit_logs where action = 'user.delete' and target_id = '${a.uid}'`), '1');
+  sql(`insert into public.admin_audit_logs (actor_name, actor_role, action, target_type, target_id, created_at) values ('x', 'system', 'test.old', 'x', 'x', now() - interval '40 days')`);
+  assert.equal(await rpc(owner, 'admin_clear_logs', { p_days: 30 }), 1); assert.ok(+sql(`select count(*) from public.admin_audit_logs`) > 1);
+  await rpc(owner, 'admin_clear_logs', { p_days: 0 }); assert.equal(sql(`select string_agg(action, ',') from public.admin_audit_logs`), 'logs.clear');
 });

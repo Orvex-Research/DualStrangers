@@ -305,3 +305,10 @@ test('phones: no page is wider than the screen, admin menu stays slim', async ()
   assert.deepEqual(wide, []); await p.goto(BASE + '/'); await p.waitForTimeout(500); await shot(p, 'ph-home'); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1200); await shot(p, 'ph-talks');
   await p.setViewportSize({ width: 1280, height: 800 }); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(p, 'talks'); const n = await p.evaluate(() => [...document.querySelectorAll('.talks li')].findIndex(l => l.classList.contains('on'))); await p.locator('.arrow.next').click(); await p.waitForFunction(n => !document.querySelectorAll('.talks li')[n].classList.contains('on'), n);
 });
+
+test('admin: delete a user who is online, clear the log', async () => {
+  const [x, a] = await Promise.all([person(), signIn()]); await x.goto(BASE + '/video/'); await onboard(x, 'Zapme', 'male'); await phase(x, 'searching'); const id = sql(`select id from public.profiles where display_name = 'Zapme'`);
+  await a.goto(BASE + '/admin/users/'); await a.getByLabel('Select Zapme').check(); await a.locator('.picked').waitFor(); await shot(a, 'users-picked'); await a.getByRole('button', { name: 'Delete selected' }).click(); await shot(a, 'users-delete'); await a.getByRole('button', { name: 'Delete account', exact: true }).click(); await a.locator('.toast', { hasText: '1 account deleted' }).waitFor(); await a.getByLabel('Select Zapme').waitFor({ state: 'detached' });
+  assert.equal(sql(`select count(*) from public.profiles where id = '${id}'`), '0'); await phase(x, 'idle'); await x.getByRole('button', { name: 'Start', exact: true }).waitFor();
+  await a.goto(BASE + '/admin/logs/'); await a.locator('.timeline', { hasText: 'Deleted an account' }).waitFor(); await a.waitForTimeout(500); await shot(a, 'logs'); await a.getByRole('button', { name: 'Clear log' }).click(); await a.selectOption('#log-age', '0'); await a.locator('dialog').getByRole('button', { name: 'Clear log' }).click(); await a.locator('.toast', { hasText: 'removed' }).waitFor(); assert.equal(await a.locator('.timeline li').count(), 1);
+});

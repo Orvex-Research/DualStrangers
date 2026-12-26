@@ -10,7 +10,7 @@ It is safe to run again. If it prints a notice that `pg_cron` is not available, 
 
 This also creates the photo storage (`avatars` bucket, 512 KB, JPEG and WebP only) and the Realtime publication. It also creates the `branding` bucket for the logo. There is nothing to set up by hand for these.
 
-**Already running an older version?** Run the update files you have not run yet, in order, the same way: [`update-1.sql`](../supabase/update-1.sql) (control centre), then [`update-2.sql`](../supabase/update-2.sql) (safety tools). They keep your data and settings.
+**Already running an older version?** Run the update files you have not run yet, in order, the same way: [`update-1.sql`](../supabase/update-1.sql) (control centre), then [`update-2.sql`](../supabase/update-2.sql) (safety tools), then [`update-3.sql`](../supabase/update-3.sql) (delete accounts, clear the log). They keep your data and settings.
 
 ## 2. Turn on guest access
 
