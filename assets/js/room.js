@@ -186,7 +186,7 @@ async function search(detail) {
   show('searching', detail);
   try { handle(await rpc('start_search', { p_mode: mode, p_seeking: seeking, p_client: tab, ...(country && state.boot.settings.country_matching_enabled ? { p_country: country } : {}) }), id); }
   catch (e) { if (id === run) { show('idle'); toast(e.message, 'bad'); } return; }
-  if (id === run && phase === 'searching') poll = setInterval(() => check(id), 3000);
+  if (id === run && phase === 'searching') poll = setInterval(() => check(id), 3000 + Math.random() * 1000);
 }
 let checking = false;
 async function check(id = run) {
@@ -212,7 +212,7 @@ async function connect(s) {
   thread.clear(); thread.close(''); thread.visible = !isVideo || innerWidth >= 900 || document.body.classList.contains('chat-open');
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
-  ping = setInterval(beat, 15000);
+  ping = setInterval(beat, 25000);
   const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) track('chat_connected'); if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,

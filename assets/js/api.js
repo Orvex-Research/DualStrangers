@@ -29,8 +29,9 @@ export async function boot() {
 export async function hasSession() { return !!(await sb.auth.getSession()).data.session; }
 
 let entering;
-export const enter = () => entering ??= doEnter().catch(e => { entering = null; throw e; });
-async function doEnter() {
+// Pages without a chat or support do without the live connection; the heartbeat is enough there.
+export const enter = (live = true) => entering ??= doEnter(live).catch(e => { entering = null; throw e; });
+async function doEnter(live) {
   if (!await hasSession()) await signIn();
   try { apply(await rpc('enter')); }
   catch (e) {
@@ -38,9 +39,9 @@ async function doEnter() {
     // The stored guest no longer exists on the server (deleted or expired).
     await sb.auth.signOut({ scope: 'local' }); await signIn(); apply(await rpc('enter'));
   }
-  await listen();
+  if (live) await listen();
   beat ??= setInterval(async () => { try { setBadges(await rpc('heartbeat')); } catch { /* next beat retries */ } }, 30000);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshBadges());
+  
   return state.me;
 }
 function apply(d) { state.me = d.profile; state.seeking = d.seeking; setBadges(d.badges); emit('me', state.me); }

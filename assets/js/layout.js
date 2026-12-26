@@ -33,17 +33,19 @@ export async function page({ identity = false, footer = true, render } = {}) {
 
   const main = $('#main'); startAnalytics(); startMotion();
   // A colour changed in the admin console reaches open pages by itself, and fades in.
-  const recolour = async () => { if (document.visibilityState !== 'visible' || !state.boot) return; const { data } = await sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle(); if (data) applyTheme(data.value); else if (!state.me) { const b = await rpc('bootstrap').catch(() => null); if (b?.settings) applyTheme(b.settings.theme); } };
-  setInterval(() => recolour().catch(() => {}), 20000); document.addEventListener('visibilitychange', () => recolour().catch(() => {}));
+  // It comes with the heartbeat, so a full house does not mean thousands of extra questions.
+  let carried = false; on('badges', b => { if (b.theme) { carried = true; applyTheme(b.theme); } });
+  const recolour = async () => { if (carried) return refreshBadges(); if (document.visibilityState !== 'visible' || !state.boot) return; const { data } = await sb.from('platform_settings').select('value').eq('key', 'theme').maybeSingle(); if (data) applyTheme(data.value); else if (!state.me) { const b = await rpc('bootstrap').catch(() => null); if (b?.settings) applyTheme(b.settings.theme); } };
+  setInterval(() => carried || recolour().catch(() => {}), 60000); document.addEventListener('visibilitychange', () => recolour().catch(() => {}));
   try {
     const b = await boot();
     if (b.blocked) throw new AppError(b.why === 'ip' ? 'IP_BLOCKED' : 'COUNTRY_BLOCKED');
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
-    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k]) el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`;
+    for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
     if (b.online != null) { online.classList.add('ready'); online.textContent = `${num(b.online)} online`; }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
-    if (identity || await hasSession()) await enter();
+    if (identity || await hasSession()) await enter(!!identity);
     // Moving to another page, unlike reloading, ends a chat.
     try { const k = JSON.parse(sessionStorage.getItem('ds-resume')); if (k && k.path !== here) { sessionStorage.removeItem('ds-resume'); if (state.me) rpc('leave_session', { p_session: k.session, p_reason: 'end' }).catch(() => {}); } } catch { /* storage is off */ }
     if (identity !== 'any' && identity && state.me.status !== 'active') return void fill(main, notice(state.me.status === 'banned' ? 'This account is banned' : 'This account is suspended',

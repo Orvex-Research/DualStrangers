@@ -37,3 +37,14 @@ npm run backend && npm run browser
 ```
 
 To look at the site locally: `node tests/server.mjs`, then open http://127.0.0.1:4173.
+
+## Speed with many people
+
+Measured on a 4-core test machine, database only, with 40,000 simulated accounts, 10,000 live calls and 3,000 people waiting. It does not test Supabase Realtime, video or a hosted plan.
+
+| Request | Before update 4 | After |
+|---|---|---|
+| Press Start | 17 per second | 266 per second |
+| Ask "am I matched yet?" | 34 per second | 3,266 per second |
+
+Every open chat page also holds one Realtime connection. [Supabase limits these per plan](https://supabase.com/docs/guides/realtime/limits): 200 on Free, 10,000 on Pro and Team, more by agreement on Enterprise.

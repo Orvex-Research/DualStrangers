@@ -16,6 +16,7 @@ LAST=os.path.join(HERE,'lastmod.json'); seen=json.load(open(LAST)) if os.path.ex
 def stamp(path,*parts):
     k=hashlib.sha256('\n'.join(map(str,parts)).encode()).hexdigest()[:16]; old=seen.get(path)
     dates[path]=old if old and old[0]==k else [k,datetime.date.today().isoformat()]
+LOGO='<span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#lg)"/><circle cx="15.500" cy="20" r="8" fill="#fff"/><circle cx="24.500" cy="20" r="8" fill="#fff" fill-opacity=".55"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop/><stop offset="1"/></linearGradient></defs></svg><b>DualStrangers<small>.cv</small></b></span>'
 def named(html):
     # Puts each column's heading on its cells, for the phone layout.
     def one(m):
@@ -70,10 +71,10 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 </head>
 <body{attrs}>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top"><a class="brand" href="{home}"><img src="/brand/logo.png" alt="DualStrangers.cv" height="28"></a>
+<header class="top"><a class="brand" href="{home}">{LOGO}<img src="/brand/logo.png" alt="DualStrangers.cv" height="28" hidden></a>
 <nav aria-label="Main">{nav}</nav><div class="top-end"><span class="online"></span><button class="ghost square bell" type="button" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="badge" hidden></span></button><a class="me" href="/profile/" aria-label="Your profile"><span class="avatar" aria-hidden="true">{ic('user')}</span></a></div></header>
 <main id="main">{main}</main>{after}
-<footer class="foot"><div><img src="/brand/logo.png" alt="DualStrangers.cv" height="26" loading="lazy"><p>{t['adults']}</p></div>
+<footer class="foot"><div>{LOGO.replace("lg","lf")}<img src="/brand/logo.png" alt="DualStrangers.cv" height="26" loading="lazy" hidden><p>{t['adults']}</p></div>
 <nav aria-label="{t['explore']}"><h2>{t['explore']}</h2><a href="/video/">{t['video']}</a><a href="/text/">{t['text']}</a></nav>
 <nav aria-label="{t['learn']}"><h2>{t['learn']}</h2>{learn}</nav>
 <nav aria-label="{t['company']}"><h2>{t['company']}</h2>{about_link}<a href="/safety/">{t['safety']}</a><a href="/privacy/">{t['privacy']}</a><a href="/terms/">{t['terms']}</a><a href="/support/">{t['nav_h']}</a></nav>

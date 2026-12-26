@@ -6,7 +6,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fine = matc
 function reveal() {
   if (calm || !('IntersectionObserver' in window)) return;
   const items = document.querySelectorAll('.facts li, .pair > *, .band > h2, .band > .lead, .night h2, .night .steps li, .versus, .faq details, .final .wrap > *, .doc > *, .about > *, .talks');
-  const io = new IntersectionObserver(list => { let n = 0; for (const e of list) if (e.isIntersecting) { io.unobserve(e.target); e.target.style.transitionDelay = Math.min(n++ * 70, 280) + 'ms'; e.target.classList.add('in'); setTimeout(() => { e.target.classList.remove('rv', 'in'); e.target.style.transitionDelay = ''; }, 1300); } }, { rootMargin: '0px 0px -8% 0px' });
+  // Things slide in from below, and slip back when scrolled past the lower edge again.
+  let n = 0, t; const io = new IntersectionObserver(list => { for (const e of list) { const el = e.target, below = e.boundingClientRect.top > innerHeight * .6; if (e.isIntersecting) { el.style.transitionDelay = Math.min(n++ * 70, 280) + 'ms'; el.classList.add('in'); clearTimeout(t); t = setTimeout(() => { n = 0; }, 120); } else if (below) { el.style.transitionDelay = ''; el.classList.remove('in'); } } }, { rootMargin: '0px 0px -6% 0px' });
   for (const el of items) if (el.getBoundingClientRect().top > innerHeight * .92) { el.classList.add('rv'); io.observe(el); }
 }
 function tilt() {

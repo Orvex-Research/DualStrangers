@@ -89,7 +89,7 @@ let toasts;
 export function toast(text, kind = '') {
   toasts ??= document.body.appendChild(h('div.toasts', { role: 'status', 'aria-live': 'polite' }));
   const t = h('div.toast', { class: kind }, text);
-  toasts.append(t); setTimeout(() => t.remove(), 5000);
+  toasts.append(t); setTimeout(() => { t.classList.add('leaving'); setTimeout(() => t.remove(), 280); }, 5000);
 }
 // Wraps a click handler: disables the button while it runs and shows any error.
 export const act = fn => async ev => {
@@ -103,6 +103,9 @@ export function dialog({ title, body, actions = [], dismissible = true, cls = ''
     h('header', h('h2#dlg-title', title), dismissible && h('button.ghost.square', { type: 'button', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))),
     h('div.dialog-body', body), actions.length > 0 && h('footer', actions.map(a => h('button', { type: 'button', class: a.cls ?? '', onclick: act(async () => { if (await a.run?.() !== false) d.close(); }) }, a.label))));
   if (!dismissible) d.addEventListener('cancel', e => e.preventDefault());
+  // Every way of closing plays the leaving animation first.
+  const shut = d.close.bind(d); d.close = () => { if (!d.open || d.classList.contains('leaving')) return; d.classList.add('leaving'); setTimeout(shut, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 190); };
+  if (dismissible) d.addEventListener('cancel', e => { e.preventDefault(); d.close(); });
   d.addEventListener('close', () => d.remove());
   document.body.append(d); d.showModal(); return d;
 }
