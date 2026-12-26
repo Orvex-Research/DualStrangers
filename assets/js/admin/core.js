@@ -20,6 +20,8 @@ function modeButton() {
   const draw = () => { const dark = root.dataset.mode === 'dark'; b.title = dark ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-label', b.title); fill(b, icon(dark ? 'sun' : 'moon'), h('span', b.title)); }; draw(); return b;
 }
 
+// If this browser also has the public site open, its guest is not counted as a visitor.
+function hideMe() { try { const id = JSON.parse(localStorage.getItem('ds-guest'))?.user?.id; if (id) sb.rpc('admin_hide_me', { p_guest: id }).then(() => {}, () => {}); } catch { /* no guest here */ } }
 export async function admin(title, permission, render) {
   const main = $('#main');
   const { data } = await sb.auth.getSession();
@@ -32,6 +34,7 @@ export async function admin(title, permission, render) {
       modeButton(), h('button.out', { type: 'button', onclick: async () => { await sb.auth.signOut({ scope: 'local' }); location.href = '/admin/login/'; } }, icon('out'), h('span', 'Sign out'))));
     if (!can(permission)) return fill(main, h('h1', title), h('p', 'Your role does not include this page.'), links.length ? null : h('p', 'Ask an Owner to give your role some permissions.'));
     const head = h('div.head', h('h1', h('span.glyph', icon(NAV.find(n => n[0] === location.pathname)?.[2] ?? 'live')), title), h('div.row', h('span.fresh'))), body = h('div'); fill(main, head, body);
+    hideMe(); setInterval(hideMe, 240000);
     await sb.realtime.setAuth(); await render(body, head); setTimeout(() => main.classList.add('settled'), 900); // later refreshes stay still
   } catch (e) { fill(main, h('h1', title), h('p', toError(e).message), h('button', { type: 'button', onclick: () => location.reload() }, 'Try again')); }
 }

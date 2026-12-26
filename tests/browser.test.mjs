@@ -320,3 +320,13 @@ test('admin: every user can be shown, counted and selected', async () => {
   await a.getByLabel('Select first 100').check(); await a.locator('.picked', { hasText: '100 selected' }).waitFor(); await a.getByRole('button', { name: 'Delete selected' }).click(); await a.getByRole('button', { name: 'Delete 100 accounts' }).click(); await a.locator('.toast', { hasText: '100 accounts deleted' }).waitFor(); assert.equal(+sql('select count(*) from public.profiles'), total - 100);
   sql(`delete from auth.users where id in (select id from public.profiles where display_name like 'Bulk %')`);
 });
+
+test('admin: fits every window, login is centred, staff are not counted as online', async () => {
+  const a = await person(), wrong = []; await a.goto(BASE + '/admin/login/');
+  for (const [width, height] of [[390, 844], [768, 1024], [947, 1000]]) { await a.setViewportSize({ width, height }); await a.waitForTimeout(400); const r = await a.locator('.panel').first().evaluate(e => { const b = e.getBoundingClientRect(); return [b.left - (innerWidth - b.right), b.top - (innerHeight - b.bottom)]; }); if (r.some(v => Math.abs(v) > 2)) wrong.push(['login', width, r]); }
+  await a.goto(BASE + '/video/'); await onboard(a, 'Myself', 'male'); await phase(a, 'searching'); await a.getByRole('button', { name: 'End', exact: true }).click(); const id = sql(`select id from public.profiles where display_name = 'Myself'`), on = () => sql(`select last_seen_at > now() - interval '75 seconds' from public.user_presence where user_id = '${id}'`); assert.equal(on(), 't');
+  const tab = await a.context().newPage(); await tab.goto(BASE + '/admin/login/'); await tab.fill('#email', 'owner@example.test'); await tab.fill('#password', 'correct-horse-9'); await tab.getByRole('button', { name: 'Sign in' }).click(); await tab.waitForURL(BASE + '/admin/'); await tab.waitForTimeout(700); assert.equal(on(), 'f');
+  await a.reload(); await a.waitForTimeout(900); assert.equal(on(), 'f', 'still hidden while the public site is open in another tab');
+  for (const u of ['', 'live/', 'users/', 'support/', 'matching/', 'countries/', 'roles/', 'settings/']) { await tab.goto(BASE + '/admin/' + u); await tab.locator('main .panel').first().waitFor(); await tab.waitForTimeout(300); for (const width of [768, 920, 1080, 1280]) { await tab.setViewportSize({ width, height: 900 }); await tab.waitForTimeout(80); const cut = await tab.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.scroll')].map(s => s.scrollWidth - s.clientWidth))); if (cut > 2) wrong.push([u, width, cut]); } }
+  assert.deepEqual(wrong, []);
+});

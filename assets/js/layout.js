@@ -43,7 +43,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
     for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
-    if (b.online != null) { online.classList.add('ready'); online.textContent = `${num(b.online)} online`; }
+    if (b.online > 0) { online.classList.add('ready'); online.textContent = `${num(b.online)} online`; }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter(!!identity);
     // Moving to another page, unlike reloading, ends a chat.
