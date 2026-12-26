@@ -67,3 +67,4 @@ dialog[open] { animation: pop .3s cubic-bezier(.2, 1.1, .3, 1); } @keyframes pop
 @media (prefers-reduced-motion: reduce) { .empty-art, .empty-art i, tr.new, .picked, dialog[open] { animation: none; } }
 @media (max-width: 899px) { .tiles { grid-template-columns: 1fr 1fr; } .desk { height: auto; } .timeline .split { flex-wrap: nowrap; align-items: baseline; } .picked { gap: .45rem; padding-left: 1rem; bottom: .9rem; } }
 main > div > .pager:not(:has(button:enabled)) { display: none; }
+.summary { margin: 0 0 .9rem; } .summary .check { white-space: nowrap; cursor: pointer; } .pager { justify-content: center; }

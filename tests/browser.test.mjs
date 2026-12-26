@@ -124,7 +124,7 @@ test('admin: locked out without a role, every page works, support with consent a
   await shot(a, 'admin-support-call'); await shot(g, 'support-call');
   await g.getByRole('button', { name: 'End call' }).click(); await a.locator('.support-call').waitFor({ state: 'detached' });
   await a.goto(BASE + '/admin/users/'); await a.getByRole('button', { name: 'Gil' }).click(); await a.getByRole('button', { name: 'Ban' }).click(); await a.fill('#why', 'Test ban'); await a.locator('dialog', { has: a.locator('#why') }).getByRole('button', { name: 'Ban', exact: true }).click(); await a.locator('dialog .pill.bad').waitFor(); await shot(a, 'admin-user');
-  await g.goto(BASE + '/video/'); await g.locator('h1', { hasText: 'banned' }).waitFor();
+  await g.waitForURL(/profile/); await g.waitForLoadState(); await g.goto(BASE + '/video/'); await g.locator('h1', { hasText: 'banned' }).waitFor();
   await Promise.all([a, g].map(p => p.context().close()));
 });
 
@@ -311,4 +311,12 @@ test('admin: delete a user who is online, clear the log', async () => {
   await a.goto(BASE + '/admin/users/'); await a.getByLabel('Select Zapme').check(); await a.locator('.picked').waitFor(); await shot(a, 'users-picked'); await a.getByRole('button', { name: 'Delete selected' }).click(); await shot(a, 'users-delete'); await a.getByRole('button', { name: 'Delete account', exact: true }).click(); await a.locator('.toast', { hasText: '1 account deleted' }).waitFor(); await a.getByLabel('Select Zapme').waitFor({ state: 'detached' });
   assert.equal(sql(`select count(*) from public.profiles where id = '${id}'`), '0'); await phase(x, 'idle'); await x.getByRole('button', { name: 'Start', exact: true }).waitFor();
   await a.goto(BASE + '/admin/logs/'); await a.locator('.timeline', { hasText: 'Deleted an account' }).waitFor(); await a.waitForTimeout(500); await shot(a, 'logs'); await a.getByRole('button', { name: 'Clear log' }).click(); await a.selectOption('#log-age', '0'); await a.locator('dialog').getByRole('button', { name: 'Clear log' }).click(); await a.locator('.toast', { hasText: 'removed' }).waitFor(); assert.equal(await a.locator('.timeline li').count(), 1);
+});
+
+test('admin: every user can be shown, counted and selected', async () => {
+  const a = await signIn(), had = +sql('select count(*) from public.profiles'); sql(`with u as (insert into auth.users (id, instance_id, aud, role, is_anonymous, created_at, updated_at) select gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', true, now(), now() from generate_series(1, 120) returning id) insert into public.profiles (id, display_name, created_at) select id, 'Bulk ' || substr(id::text, 1, 5), now() - row_number() over () * interval '1 second' from u`);
+  const rows = a.locator('tbody tr'), total = had + 120; await a.goto(BASE + '/admin/users/'); await a.locator('.summary', { hasText: 'There are more' }).waitFor(); assert.equal(await rows.count(), 50);
+  await a.getByRole('button', { name: 'Show 50 more' }).click(); await a.locator('.summary', { hasText: 'newest 100' }).waitFor(); await a.getByRole('button', { name: 'Show all' }).click(); await a.locator('.summary', { hasText: `${total} people, all shown` }).waitFor(); assert.equal(await rows.count(), total); assert.equal(await a.locator('.pager button').count(), 0); await shot(a, 'users-all');
+  await a.getByLabel('Select first 100').check(); await a.locator('.picked', { hasText: '100 selected' }).waitFor(); await a.getByRole('button', { name: 'Delete selected' }).click(); await a.getByRole('button', { name: 'Delete 100 accounts' }).click(); await a.locator('.toast', { hasText: '100 accounts deleted' }).waitFor(); assert.equal(+sql('select count(*) from public.profiles'), total - 100);
+  sql(`delete from auth.users where id in (select id from public.profiles where display_name like 'Bulk %')`);
 });
