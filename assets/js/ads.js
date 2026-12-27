@@ -9,9 +9,8 @@ if (set?.adsense_home && /^\d{8,12}$/.test(slot)) {
   const load = () => {
     const ins = document.createElement('ins'); ins.className = 'adsbygoogle'; Object.assign(ins.dataset, { adClient: box.dataset.client, adSlot: slot, adFormat: 'auto', fullWidthResponsive: 'true' });
     box.hidden = false; box.append(ins);
-    const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous'; s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(box.dataset.client);
-    s.onerror = () => { box.hidden = true; }; // an ad blocker: leave no empty frame
-    document.head.append(s); (window.adsbygoogle = window.adsbygoogle || []).push({});
+    (window.adsbygoogle = window.adsbygoogle || []).push({}); // Google's script itself is in the page's head
+    setTimeout(() => { if (!window.adsbygoogle.loaded) box.hidden = true; }, 4000); // an ad blocker: leave no empty frame
   };
   // Not before the visitor comes near it, so the page itself stays fast.
   box.hidden = false; const io = new IntersectionObserver(l => { if (l.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '600px' }); io.observe(box);

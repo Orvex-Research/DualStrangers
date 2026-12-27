@@ -43,7 +43,7 @@ export async function page({ identity = false, footer = true, render } = {}) {
     applyTheme(b.settings.theme);
     // A picture changed since the last publish is shown straight away.
     for (const [k, el, attr] of [['logo', $('.brand img'), 'src'], ['icon', $('link[rel=icon][type]'), 'href']]) if (b.brand?.[k] && el) { if (k === 'logo') document.querySelectorAll('.brand img, .foot img').forEach(i => { i.hidden = false; i.previousElementSibling.hidden = true; }); el[attr] = `${sb.storage.from('branding').getPublicUrl(k + '.png').data.publicUrl}?v=${b.brand[k]}`; }
-    if (b.online > 0) { online.classList.add('ready'); online.textContent = `${num(b.online)} online`; }
+    if (b.online > 0 && b.online >= (b.settings.online_min ?? 1)) { online.classList.add('ready'); online.replaceChildren(num(b.online), h('span', ' online')); online.title = `${num(b.online)} online`; if (b.online > 999) online.classList.add('many'); }
     if (b.settings.maintenance_mode) toast('We are doing maintenance. Matching is paused.');
     if (identity || await hasSession()) await enter(!!identity);
     // Moving to another page, unlike reloading, ends a chat.
@@ -108,7 +108,7 @@ export const ensureProfile = () => state.me.onboarded ? Promise.resolve(true) : 
 export function seekPicker(value, onchange) {
   const s = state.boot.settings, options = [...(s.any_matching_enabled ? [['any', 'Anyone']] : []), ...state.boot.genders.filter(g => g.seek).map(g => [g.code, g.label])];
   if (!options.some(o => o[0] === value)) { value = options[0]?.[0]; onchange(value); }
-  return h('fieldset.segments', h('legend', 'I want to meet'), h('div', options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l)))));
+  return h('fieldset.segments', h('legend', 'I want to meet'), h('div', { class: options.length === 4 ? 'four' : '' }, options.map(([v, l]) => h('label', h('input', { type: 'radio', name: 'seek', value: v, checked: v === value, onchange: () => onchange(v) }), h('span', l)))));
 }
 
 const REASONS = [['underage', 'They may be under 18'], ['nudity', 'Nudity or sexual content'], ['harassment', 'Harassment or bullying'], ['hate', 'Hate or discrimination'], ['violence', 'Violence or threats'], ['scam', 'Scam or spam'], ['impersonation', 'Pretending to be someone'], ['wrong_gender', 'Not the gender they chose'], ['other', 'Something else']];

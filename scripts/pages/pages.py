@@ -22,7 +22,7 @@ LAST=os.path.join(HERE,'lastmod.json'); seen=json.load(open(LAST)) if os.path.ex
 def stamp(path,*parts):
     k=hashlib.sha256('\n'.join(map(str,parts)).encode()).hexdigest()[:16]; old=seen.get(path)
     dates[path]=old if old and old[0]==k else [k,datetime.date.today().isoformat()]
-LOGO='<span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#lg)"/><circle cx="15.500" cy="20" r="8" fill="#fff"/><circle cx="24.500" cy="20" r="8" fill="#fff" fill-opacity=".55"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop/><stop offset="1"/></linearGradient></defs></svg><b>DualStrangers<small>.cv</small></b></span>'
+LOGO='<span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#lg)"/><circle cx="15.500" cy="20" r="8" fill="#fff"/><circle cx="24.500" cy="20" r="8" fill="#fff" fill-opacity=".55"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop/><stop offset="1"/></linearGradient></defs></svg><b>DualStrangers</b></span>'
 def named(html):
     # Puts each column's heading on its cells, for the phone layout.
     def one(m):
@@ -57,7 +57,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
     if alts: seo+=''.join(f'\n<link rel="alternate" hreflang="{l}" href="{BASE}{u}">' for l,u in alts.items())+f'\n<link rel="alternate" hreflang="x-default" href="{BASE}{alts["en"]}">'
     front=path=='index.html' or path in [f'{l}/index.html' for l in NAMES]
     if front and ADS['client']: seo+=f'\n<meta name="google-adsense-account" content="{ADS["client"]}">'
-    csp=ADCSP if front and ADS['client'] else CSP; adjs='\n<script type="module" src="/assets/js/ads.js"></script>' if front and ADS['client'] else ''
+    csp=ADCSP if front and ADS['client'] else CSP; adjs=f'\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADS["client"]}" crossorigin="anonymous"></script>\n<script type="module" src="/assets/js/ads.js"></script>' if front and ADS['client'] else ''
     data=f'\n<script type="application/ld+json">{json.dumps(ld,ensure_ascii=False)}</script>' if ld else ''
     w(path,f"""<!doctype html>
 <html lang="{lang}"{" dir=rtl" if lang=="ar" else ""}>

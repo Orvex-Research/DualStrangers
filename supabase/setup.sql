@@ -2405,6 +2405,7 @@ alter table public.platform_settings add constraint platform_settings_section_ch
 
 insert into public.platform_settings (key, value, kind, min_value, max_value, is_public, section, label, help, sort_order) values
   ('rematch_alone', 'true', 'bool', null, null, false, 'matching', 'Bring skipped people back when nobody else is free', 'After a skip, others are tried first. If no one else is waiting, the same two people meet again after a few seconds. Blocked people never do.', 45),
+  ('online_min', '1', 'int', 1, 100000, true, 'platform', 'Show the online count from', 'The real number appears on the site only when at least this many people are online. Below it, nothing is shown.', 55),
   ('adsense_home', 'true', 'bool', null, null, true, 'ads', 'Google ad on the home page', 'Shows one Google AdSense ad on the home pages, once the number below is filled in.', 10),
   ('adsense_slot', '""', 'text', null, 12, true, 'ads', 'Ad unit number', 'Only after Google has approved the site: the number after data-ad-slot in the ad code. Empty means no Google ad.', 20),
   ('own_ad_enabled', 'false', 'bool', null, null, true, 'ads', 'Show your own ad', 'Master switch for the ad between chats.', 110),

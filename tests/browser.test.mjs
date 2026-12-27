@@ -10,6 +10,7 @@ const shot = async (p, name) => process.env.SHOTS && p.screenshot({ path: `${pro
 
 async function person(options = {}) {
   const ctx = await browser.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 800 }, ...options }), page = await ctx.newPage();
+  await ctx.route('**/pagead2.googlesyndication.com/**', r => r.fulfill({ contentType: 'text/javascript', body: 'window.adsbygoogle = { loaded: true, push() {} };' })); // never ask Google from a test
   page.setDefaultTimeout(12000);
   // Chrome reports an interrupted page animation this way when a second navigation follows quickly. Harmless.
   page.on('pageerror', e => /^Transition was skipped/.test(e.message) || problems.push('pageerror: ' + e.message));
@@ -335,8 +336,8 @@ test('ads: Google only on home pages, our own only between chats and as staff se
   const { readFile } = await import('node:fs/promises'), read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
   for (const f of ['video/index.html', 'text/index.html', 'profile/index.html', 'support/index.html', 'safety/index.html', 'admin/index.html']) assert.doesNotMatch(await read(f), /ads\.js|googlesyndication|unsafe-eval/, f); assert.match(await read('index.html'), /google-adsense-account" content="ca-pub-\d{16}"/); assert.match(await read('ads.txt'), /^google\.com, pub-\d{16}, DIRECT, f08c47fec0942fa0\n$/);
   // Google: nothing is requested before staff enter the ad unit, then only near the ad.
-  const p = await person({ timezoneId: 'Asia/Dhaka' }), asked = []; await p.route('**/pagead2.googlesyndication.com/**', r => { asked.push(r.request().url()); r.fulfill({ contentType: 'text/javascript', body: '' }); });
-  await p.goto(BASE + '/'); await p.waitForTimeout(600); assert.equal(await p.locator('.ad').isVisible(), false); setting('adsense_slot', '1234567890'); await p.goto(BASE + '/'); await p.locator('.ad').waitFor(); await p.locator('.ad').scrollIntoViewIfNeeded(); await p.locator('ins[data-ad-slot="1234567890"]').waitFor({ state: 'attached' }); assert.equal(asked.length, 1); setting('adsense_slot', '');
+  const p = await person({ timezoneId: 'Asia/Dhaka' }), asked = []; await p.route('**/pagead2.googlesyndication.com/**', r => { asked.push(r.request().url()); r.fulfill({ contentType: 'text/javascript', body: 'window.adsbygoogle = { loaded: true, push() {} };' }); });
+  await p.goto(BASE + '/'); await p.waitForTimeout(600); assert.equal(await p.locator('.ad').isVisible(), false); setting('adsense_slot', '1234567890'); await p.goto(BASE + '/'); await p.locator('.ad').waitFor(); await p.locator('.ad').scrollIntoViewIfNeeded(); await p.locator('ins[data-ad-slot="1234567890"]').waitFor({ state: 'attached' }); assert.ok(asked.length > 0); asked.length = 0; await p.goto(BASE + '/video/'); await p.waitForTimeout(500); assert.equal(asked.length, 0, 'nothing of Google ads on chat pages'); setting('adsense_slot', '');
   // Our own: set up in the console.
   const a = await signIn(); await a.goto(BASE + '/admin/ads/'); const row = t => a.locator('.setting', { has: a.locator('strong', { hasText: new RegExp('^' + t + '$') }) }), put = async (t, v) => { await row(t).locator('input').fill(v); await row(t).getByRole('button', { name: 'Save' }).click(); await a.waitForTimeout(250); };
   await row('Show your own ad').locator('input').check(); await put('Heading', 'Tea from the hills'); await put('Link', 'https://example.com/tea'); await put('After how many skips', '2'); await put('Seconds before it can be closed', '1'); await a.locator('.ad-preview', { hasText: 'Tea from the hills' }).waitFor(); await shot(a, 'ads-admin');
@@ -346,4 +347,11 @@ test('ads: Google only on home pages, our own only between chats and as staff se
   await x.getByRole('button', { name: 'Next' }).click(); await phase(x, 'searching'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]); // alone, so they meet again
   await x.getByRole('button', { name: 'Next' }).click(); await x.locator('.sponsor').waitFor(); assert.equal(await y.locator('.sponsor').isVisible(), false, 'only the one who skipped twice'); await x.getByRole('button', { name: 'End', exact: true }).click(); await phase(x, 'idle'); await x.waitForTimeout(1500); assert.equal(sql(`select count(*) from public.video_queue where user_id = (select id from public.profiles where display_name = 'Ada')`), '0');
   for (const u of ['/guides/', '/guides/questions-to-ask/', '/support/']) { await p.setViewportSize({ width: 360, height: 740 }); await p.goto(BASE + u); await p.waitForTimeout(250); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 360, u); }
+});
+
+test('header on phones: name and online count never touch, and the count follows the staff settings', async () => {
+  const p = await person(); await p.route('**/rpc/bootstrap', async r => { const a = await r.fetch(), b = await a.json(); await r.fulfill({ response: a, json: { ...b, online: 12345 } }); });
+  for (const width of [360, 375, 390, 430, 768]) { await p.setViewportSize({ width, height: 780 }); await p.goto(BASE + '/video/'); await p.locator('.online.ready').waitFor(); await p.locator('.segments label').first().waitFor(); const g = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return [r('.online').left - r('.logo b').right, document.documentElement.scrollWidth - innerWidth, new Set([...document.querySelectorAll('.segments label')].map(l => Math.round(l.getBoundingClientRect().top))).size]; }); assert.ok(g[0] >= 4 && g[1] <= 0 && g[2] === 1, `${width}: ${g}`); if (width === 360) await shot(p, 'header-360'); }
+  assert.equal((await p.locator('.logo').first().textContent()).trim(), 'DualStrangers');
+  setting('online_min', 20000); await p.goto(BASE + '/video/'); await p.waitForTimeout(700); assert.equal(await p.locator('.online.ready').count(), 0); setting('online_min', 1);
 });
