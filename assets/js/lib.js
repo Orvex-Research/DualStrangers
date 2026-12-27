@@ -45,7 +45,7 @@ const ICONS = {
   close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', grid: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z', live: 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
-  log: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', key: 'M8 15a4 4 0 1 1 3.500-6H21v4h-3v3h-4v-3h-2.500A4 4 0 0 1 8 15z', out: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', match: 'M9 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM15 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+  ads: 'M4 10v4h3l9 4.500V5.500L7 10zM8 14.500V19h3v-3.500M19 9.500a4 4 0 0 1 0 5', log: 'M6 3h9l4 4v14H6zM9 11h7M9 15h7', key: 'M8 15a4 4 0 1 1 3.500-6H21v4h-3v3h-4v-3h-2.500A4 4 0 0 1 8 15z', out: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', match: 'M9 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM15 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
 };
 export function icon(name) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), [solid, line] = SOLID[name] ?? [null, ICONS[name]];

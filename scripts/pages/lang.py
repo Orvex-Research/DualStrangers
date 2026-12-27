@@ -26,7 +26,7 @@ Press Start and we introduce you to someone who is online now. Your video and vo
 Rather type? It disappears
 Text chat needs no camera. We never store a message, and the page is clean again when you meet the next person.
 You decide who you meet
-Ask for men, women or anyone. Skip someone and you will not see them again for a while. Block them and you never will.
+Ask for men, women or anyone. Skip someone and we look for somebody else first. Block them and you never meet again.
 Hey, what are you listening to?
 Anyone
 Men
@@ -89,7 +89,7 @@ Pulsa Start y te presentamos a alguien que está en línea ahora. Tu vídeo y tu
 ¿Prefieres escribir? Desaparece
 El chat de texto no necesita cámara. Nunca guardamos los mensajes, y la página queda limpia cuando conoces a otra persona.
 Tú decides a quién conocer
-Elige hombres, mujeres o cualquiera. Si saltas a alguien, no volverá a aparecer durante un tiempo. Si lo bloqueas, nunca.
+Elige hombres, mujeres o cualquiera. Si saltas a alguien, buscamos primero a otra persona. Si lo bloqueas, no volvéis a coincidir.
 Oye, ¿qué estás escuchando?
 Cualquiera
 Hombres
@@ -152,7 +152,7 @@ Toque em Start e apresentamos você a alguém que está on-line agora. Seu víde
 Prefere digitar? Some depois
 O chat de texto não precisa de câmera. Nunca guardamos mensagens, e a página fica limpa quando você conhece a próxima pessoa.
 Você decide quem conhecer
-Escolha homens, mulheres ou qualquer pessoa. Se pular alguém, essa pessoa não aparece de novo por um tempo. Se bloquear, nunca mais.
+Escolha homens, mulheres ou qualquer pessoa. Se pular alguém, procuramos primeiro outra pessoa. Se bloquear, vocês nunca mais se encontram.
 Ei, o que você está ouvindo?
 Todos
 Homens
@@ -215,7 +215,7 @@ Appuyez sur Start et nous vous présentons quelqu’un qui est en ligne maintena
 Vous préférez écrire ? Tout s’efface
 Le chat texte se passe de caméra. Nous ne gardons aucun message, et la page est vide quand vous rencontrez la personne suivante.
 Vous choisissez qui rencontrer
-Hommes, femmes ou tout le monde. Passez quelqu’un et vous ne le reverrez pas avant un moment. Bloquez-le et vous ne le reverrez jamais.
+Hommes, femmes ou tout le monde. Passez quelqu’un et nous cherchons d’abord une autre personne. Bloquez-le et vous ne le reverrez jamais.
 Dis, tu écoutes quoi ?
 Tous
 Hommes
@@ -278,7 +278,7 @@ Tippe auf Start, und wir stellen dir jemanden vor, der gerade online ist. Bild u
 Lieber tippen? Es verschwindet
 Der Textchat braucht keine Kamera. Wir speichern keine Nachricht, und bei der nächsten Person ist die Seite wieder leer.
 Du entscheidest, wen du triffst
-Wähle Männer, Frauen oder alle. Wen du überspringst, siehst du eine Weile nicht wieder. Wen du blockierst, nie mehr.
+Wähle Männer, Frauen oder alle. Überspringst du jemanden, suchen wir zuerst andere. Wen du blockierst, triffst du nie wieder.
 Hey, was hörst du gerade?
 Alle
 Männer
@@ -341,7 +341,7 @@ Start’a dokun, seni şu an çevrimiçi olan biriyle tanıştıralım. Görünt
 Yazmayı mı seversin? Sonra silinir
 Yazılı sohbet için kamera gerekmez. Mesajları asla saklamayız; yeni biriyle tanıştığında sayfa tertemiz olur.
 Kiminle tanışacağına sen karar ver
-Erkek, kadın ya da herkes. Geçtiğin kişiyi bir süre görmezsin. Engellediğini bir daha hiç görmezsin.
+Erkek, kadın ya da herkes. Birini geçersen önce başkasını ararız. Engellediğini bir daha hiç görmezsin.
 Baksana, ne dinliyorsun?
 Herkes
 Erkek
@@ -404,7 +404,7 @@ Tekan Start dan kami kenalkan kamu dengan orang yang sedang online. Video dan su
 Lebih suka mengetik? Nanti hilang
 Chat teks tidak perlu kamera. Kami tidak pernah menyimpan pesan, dan halaman bersih lagi saat kamu bertemu orang berikutnya.
 Kamu yang menentukan
-Pilih pria, wanita, atau siapa saja. Orang yang kamu lewati tidak muncul lagi untuk sementara. Yang kamu blokir tidak akan muncul lagi.
+Pilih pria, wanita, atau siapa saja. Jika kamu melewati seseorang, kami cari orang lain dulu. Yang kamu blokir tidak akan muncul lagi.
 Eh, lagi dengar lagu apa?
 Siapa saja
 Pria
@@ -467,7 +467,7 @@ Start दबाइए और हम आपको अभी ऑनलाइन �
 लिखना पसंद है? सब मिट जाता है
 टेक्स्ट चैट में कैमरा नहीं चाहिए। हम कोई संदेश नहीं रखते, और अगले व्यक्ति से मिलते ही पेज फिर से साफ़ हो जाता है।
 किससे मिलना है, आप तय करें
-पुरुष, महिला या कोई भी। जिसे छोड़ेंगे वह कुछ समय तक नहीं दिखेगा। जिसे ब्लॉक करेंगे वह फिर कभी नहीं।
+पुरुष, महिला या कोई भी। किसी को छोड़ेंगे तो हम पहले किसी और को ढूँढेंगे। जिसे ब्लॉक करेंगे वह फिर कभी नहीं मिलेगा।
 सुनो, क्या सुन रहे हो?
 कोई भी
 पुरुष
@@ -530,7 +530,7 @@ Start চাপলেই এখন অনলাইনে থাকা কার�
 লিখতে ভালো লাগে? পরে মুছে যায়
 টেক্সট চ্যাটে ক্যামেরা লাগে না। আমরা কোনো মেসেজ রাখি না, আর নতুন কারও সাথে দেখা হলেই পেজ আবার খালি।
 কার সাথে দেখা হবে, আপনি ঠিক করুন
-পুরুষ, নারী বা যে কেউ। যাকে বাদ দেবেন তাকে কিছু সময় আর দেখবেন না। যাকে ব্লক করবেন তাকে আর কখনোই না।
+পুরুষ, নারী বা যে কেউ। কাউকে বাদ দিলে আমরা আগে অন্য কাউকে খুঁজি। যাকে ব্লক করবেন তাকে আর কখনোই দেখবেন না।
 এই, কী গান শুনছ?
 যে কেউ
 পুরুষ
@@ -583,3 +583,8 @@ TALKS={'en': ('What will you talk about?', ['Practice a language', 'Ten minutes 
 'id': ('Mau ngobrol soal apa?', ['Latihan bahasa', 'Sepuluh menit dengan orang sungguhan mengalahkan latihan apa pun.'], ['Teman larut malam', 'Selalu ada tempat yang sedang malam.'], ['Tukar musik', 'Satu lagu masing-masing.'], ['Selesaikan perdebatan', 'Nanas di pizza: ya atau tidak?'], ['Intip dapur orang', 'Tanya makan malamnya apa.'], ['Sekadar menyapa', 'Boleh singkat saja.']),
 'hi': ('आप क्या बात करेंगे?', ['भाषा का अभ्यास', 'किसी असली इंसान के साथ दस मिनट हर अभ्यास से बेहतर हैं।'], ['देर रात का साथ', 'कहीं न कहीं हमेशा शाम होती है।'], ['गाने बाँटिए', 'दोनों एक-एक गाना।'], ['बहस सुलझाइए', 'पिज़्ज़ा पर अनानास: हाँ या नहीं?'], ['रसोई में झाँकिए', 'पूछिए आज खाने में क्या है।'], ['बस हैलो कहिए', 'छोटी बात भी चलेगी।']),
 'bn': ('কী নিয়ে কথা বলবেন?', ['ভাষা চর্চা', 'সত্যিকারের মানুষের সাথে দশ মিনিট, যেকোনো অনুশীলনের চেয়ে ভালো।'], ['রাত জাগার সঙ্গী', 'কোথাও না কোথাও সবসময়ই সন্ধ্যা।'], ['গান বিনিময়', 'দুজনের একটা করে গান।'], ['তর্কের মীমাংসা', 'পিৎজায় আনারস: হ্যাঁ নাকি না?'], ['রান্নাঘরে উঁকি', 'জিজ্ঞেস করুন আজ রাতে কী রান্না।'], ['শুধু হ্যালো', 'ছোট কথাতেও চলবে।'])}
+
+# Arabic, written from right to left
+NAMES['ar']='العربية'
+T['ar']={'title': 'دردشة فيديو عشوائية مع غرباء بدون تسجيل | DualStrangers', 'desc': 'شات عشوائي مجاني بالفيديو أو الكتابة مع أشخاص من كل أنحاء العالم. بدون حساب وبدون تسجيل للمكالمات، وبضغطة واحدة تنتقل إلى شخص آخر. للبالغين 18+.', 'h1': 'دردشة فيديو عشوائية تبدأ بضغطة واحدة', 'lead': 'تعرّف إلى شخص جديد وجهًا لوجه أو بالكتابة، من أي مكان في العالم. لا حاجة إلى حساب. وإن لم يعجبك الحديث، اضغط «التالي».', 'video': 'ابدأ دردشة الفيديو', 'text': 'ابدأ الدردشة الكتابية', 'small': 'مجاني. للبالغين من 18 عامًا فأكثر.', 'm1': 'مرحبًا! أين أنت الآن؟', 'm2': 'على الشرفة، أُعدّ الشاي', 'm3': 'في منتصف الليل؟ أحترم ذلك', 'm4': 'دائمًا. وأنت؟', 'f1': 'بدون تسجيل', 'f1s': 'اسم وعمر، ثم تبدأ', 'f2': 'واحد لواحد', 'f2s': 'غريبان فقط، بلا جمهور', 'f3': 'لا نسجّل شيئًا', 'f3s': 'الفيديو من جهاز إلى جهاز', 'f4': '18 عامًا فأكثر', 'f4s': 'للبالغين فقط، وبقواعد حقيقية', 'h2': 'غريبان وحديث واحد', 'a': 'وجهًا لوجه خلال ثوانٍ', 'at': 'اضغط «ابدأ» فنعرّفك إلى شخص متصل الآن. ينتقل الصوت والصورة بينكما مباشرة، وبشكل مشفّر.', 'b': 'تفضّل الكتابة؟ لا يبقى منها شيء', 'bt': 'الدردشة الكتابية لا تحتاج إلى كاميرا. لا نخزّن أي رسالة، وتعود الصفحة فارغة عندما تلتقي بالشخص التالي.', 'c': 'أنت تختار مع من تتحدث', 'ct': 'اختر رجالًا أو نساءً أو أي شخص. إذا تخطيت أحدًا نبحث لك أولًا عن غيره، وإذا حظرته فلن تلتقيا مجددًا.', 'cv': 'مرحبًا، إلى ماذا تستمع الآن؟', 'anyone': 'أي شخص', 'men': 'رجال', 'women': 'نساء', 'start': 'ابدأ', 'n': 'آمن بما يكفي لتقول مرحبًا', 'n1': 'غادر بضغطة واحدة', 'n1t': 'أزرار التالي والحظر والإبلاغ ظاهرة طوال المكالمة.', 'n2': 'أشخاص يقرؤون البلاغات', 'n2t': 'يراجعها مشرفون. والحساب الذي يبلّغ عنه عدة أشخاص يتوقف فورًا.', 'n3': 'لا أحد يدخل سرًّا', 'n3t': 'لا يدخل فريقنا إلى محادثة إلا إذا وافقتما معًا، وترى دائمًا من هو.', 'fh': 'أسئلة وأجوبة', 'q1': 'هل أحتاج إلى حساب؟', 'r1': 'لا. اختر اسمًا وعمرك وجنسك ثم ابدأ. لا بريد إلكتروني ولا رقم هاتف ولا كلمة مرور.', 'q2': 'هل DualStrangers مجاني؟', 'r2': 'نعم. دردشة الفيديو العشوائية والدردشة الكتابية مجانيتان.', 'q3': 'هل تُحفظ محادثتي أو صورتي؟', 'r3': 'لا. ينتقل الفيديو والصوت والنص مباشرة بين الجهازين ولا يُخزَّن على خوادمنا. لكن الشخص الآخر يستطيع دائمًا تسجيل شاشته.', 'q4': 'هل يعمل على هاتفي؟', 'r4': 'نعم. يعمل في المتصفح على الهاتف والكمبيوتر، ولا حاجة إلى تنزيل أي تطبيق.', 'end': 'هناك من ينتظر', 'endt': 'قل مرحبًا الآن، أو ادعُ صديقًا واكتشفا من سيلتقي كل منكما.', 'share': 'ادعُ صديقًا', 'copied': 'تم نسخ الرابط', 'note': 'شاشة الدردشة باللغة الإنجليزية.', 'nav_v': 'فيديو', 'nav_t': 'كتابة', 'nav_s': 'الأمان', 'nav_h': 'الدعم', 'explore': 'ابدأ الحديث', 'learn': 'اعرف المزيد', 'company': 'DualStrangers', 'safety': 'إرشادات الأمان', 'privacy': 'الخصوصية', 'terms': 'الشروط', 'adults': 'للبالغين من 18 عامًا فأكثر.'}
+TALKS['ar']=('عمّ ستتحدثان؟', ['تدرّب على لغة', 'عشر دقائق مع شخص حقيقي أفضل من أي تمرين.'], ['رفقة آخر الليل', 'في مكان ما من العالم، الوقت مساء دائمًا.'], ['تبادلا الموسيقى', 'أغنية من كل واحد منكما.'], ['احسما الجدل', 'الأناناس على البيتزا: نعم أم لا؟'], ['نظرة على مطبخ بعيد', 'اسأل ماذا على العشاء الليلة.'], ['قل مرحبًا فقط', 'يمكن أن يكون الحديث قصيرًا.'])

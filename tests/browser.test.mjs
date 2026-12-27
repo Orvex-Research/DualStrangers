@@ -33,7 +33,7 @@ after(async () => { await browser?.close(); server?.closeAllConnections(); serve
 
 // Chats of an earlier test would otherwise linger until the server notices the closed browsers.
 afterEach(async () => { for (const c of browser?.contexts() ?? []) await c.close(); });
-beforeEach(() => sql(`delete from public.video_queue; delete from public.active_session_members; update public.video_sessions set status = 'ended', ended_at = coalesce(ended_at, now()) where status <> 'ended'`));
+beforeEach(() => sql(`update public.platform_settings set value = 'false' where key in ('rematch_alone', 'own_ad_enabled'); update public.platform_settings set value = '""' where key = 'adsense_slot'; delete from public.video_queue; delete from public.active_session_members; update public.video_sessions set status = 'ended', ended_at = coalesce(ended_at, now()) where status <> 'ended'`));
 
 test('public pages load with no errors, and 404 works', async () => {
   const p = await person();
@@ -195,8 +195,8 @@ test('search engines: unique titles, canonical links, valid structured data, no 
     assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 168, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 37);
-  for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 10, 'every language lists all others and x-default'); }
+  assert.equal(seen.size, 39);
+  for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 11, 'every language lists all others and x-default'); }
   const page = await (await fetch(BASE + '/admin/login/')).text(), v = page.match(/login\.js(\?v=\w{10})"/)[1], js = await (await fetch(BASE + '/assets/js/admin/core.js')).text();
   assert.ok(js.includes(`from '/config.js${v}'`) && !/from '[^']+\.js'/.test(js), 'every import carries the version'); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
 });
@@ -215,7 +215,7 @@ test('no page errors, CSP violations or console errors anywhere', () => assert.d
 
 test('the daily search check passes on this build', async () => {
   const { execFile } = await import('node:child_process'), out = await new Promise(r => execFile('node', [new URL('../scripts/seo-check.mjs', import.meta.url).pathname, BASE], (e, o) => r(o)));
-  assert.match(out, /All good: 37 pages/);
+  assert.match(out, /All good: 39 pages/);
 });
 
 test('the start screen fits every window without inner scrollbars', async () => {
@@ -295,13 +295,13 @@ test('call screen: menu and chat only when they are useful, next person at once,
 
 test('phones: no page is wider than the screen, admin menu stays slim', async () => {
   const a = await signIn(); await a.setViewportSize({ width: 375, height: 780 }); const wide = [];
-  for (const u of ['', 'live/', 'users/', 'reports/', 'support/', 'matching/', 'countries/', 'ips/', 'roles/', 'logs/', 'appearance/', 'branding/', 'settings/']) {
+  for (const u of ['', 'live/', 'users/', 'reports/', 'support/', 'matching/', 'countries/', 'ips/', 'roles/', 'logs/', 'appearance/', 'ads/', 'branding/', 'settings/']) {
     await a.goto(BASE + '/admin/' + u); await a.locator('.panel, .stats').first().waitFor(); await a.waitForTimeout(350);
     const m = await a.evaluate(() => ({ w: document.documentElement.scrollWidth, side: document.querySelector('.side').offsetHeight, thin: [...document.querySelectorAll('td')].filter(t => t.offsetWidth && t.offsetWidth < 60).length }));
     if (m.w > 375 || m.side > 70 || m.thin) wide.push([u, m]); if (['', 'users/', 'live/'].includes(u)) await shot(a, 'ph-' + (u.slice(0, -1) || 'dash'));
   }
   const p = await person(); await p.setViewportSize({ width: 360, height: 740 });
-  for (const u of ['/', '/bn/', '/de/', '/alternatives/', '/ometv-alternative/', '/privacy/', '/support/', '/video/', '/text/']) { await p.goto(BASE + u); await p.waitForTimeout(300); const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 360) wide.push([u, w]); }
+  for (const u of ['/', '/ar/', '/ar/ometv-alternative/', '/bn/', '/de/', '/alternatives/', '/ometv-alternative/', '/privacy/', '/support/', '/video/', '/text/']) { await p.goto(BASE + u); await p.waitForTimeout(300); const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 360) wide.push([u, w]); }
   assert.deepEqual(wide, []); await p.goto(BASE + '/'); await p.waitForTimeout(500); await shot(p, 'ph-home'); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1200); await shot(p, 'ph-talks');
   await p.setViewportSize({ width: 1280, height: 800 }); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(p, 'talks'); const n = await p.evaluate(() => [...document.querySelectorAll('.talks li')].findIndex(l => l.classList.contains('on'))); await p.locator('.arrow.next').click(); await p.waitForFunction(n => !document.querySelectorAll('.talks li')[n].classList.contains('on'), n);
 });
@@ -331,9 +331,19 @@ test('admin: fits every window, login is centred, staff are not counted as onlin
   assert.deepEqual(wrong, []);
 });
 
-test('ads: none in the site as published without an account, and never on chat pages', async () => {
-  const { readFile } = await import('node:fs/promises'), ads = JSON.parse(await readFile(new URL('../scripts/pages/ads.json', import.meta.url))), read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
-  for (const f of ['video/index.html', 'text/index.html', 'profile/index.html', 'support/index.html', 'safety/index.html', 'admin/index.html']) assert.doesNotMatch(await read(f), /ads\.js|googlesyndication|unsafe-eval/, f);
-  if (!ads.slot) assert.doesNotMatch(await read('index.html'), /ads\.js|unsafe-eval/);
-  const p = await person(); for (const u of ['/guides/', '/guides/questions-to-ask/', '/support/']) { await p.goto(BASE + u); await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(250); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 360, u); }
+test('ads: Google only on home pages, our own only between chats and as staff set it', async () => {
+  const { readFile } = await import('node:fs/promises'), read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
+  for (const f of ['video/index.html', 'text/index.html', 'profile/index.html', 'support/index.html', 'safety/index.html', 'admin/index.html']) assert.doesNotMatch(await read(f), /ads\.js|googlesyndication|unsafe-eval/, f); assert.match(await read('index.html'), /google-adsense-account" content="ca-pub-\d{16}"/); assert.match(await read('ads.txt'), /^google\.com, pub-\d{16}, DIRECT, f08c47fec0942fa0\n$/);
+  // Google: nothing is requested before staff enter the ad unit, then only near the ad.
+  const p = await person({ timezoneId: 'Asia/Dhaka' }), asked = []; await p.route('**/pagead2.googlesyndication.com/**', r => { asked.push(r.request().url()); r.fulfill({ contentType: 'text/javascript', body: '' }); });
+  await p.goto(BASE + '/'); await p.waitForTimeout(600); assert.equal(await p.locator('.ad').isVisible(), false); setting('adsense_slot', '1234567890'); await p.goto(BASE + '/'); await p.locator('.ad').waitFor(); await p.locator('.ad').scrollIntoViewIfNeeded(); await p.locator('ins[data-ad-slot="1234567890"]').waitFor({ state: 'attached' }); assert.equal(asked.length, 1); setting('adsense_slot', '');
+  // Our own: set up in the console.
+  const a = await signIn(); await a.goto(BASE + '/admin/ads/'); const row = t => a.locator('.setting', { has: a.locator('strong', { hasText: new RegExp('^' + t + '$') }) }), put = async (t, v) => { await row(t).locator('input').fill(v); await row(t).getByRole('button', { name: 'Save' }).click(); await a.waitForTimeout(250); };
+  await row('Show your own ad').locator('input').check(); await put('Heading', 'Tea from the hills'); await put('Link', 'https://example.com/tea'); await put('After how many skips', '2'); await put('Seconds before it can be closed', '1'); await a.locator('.ad-preview', { hasText: 'Tea from the hills' }).waitFor(); await shot(a, 'ads-admin');
+  const [x, y] = await Promise.all([person(), person()]); setting('rematch_alone', true); await Promise.all([x, y].map(p => p.goto(BASE + '/video/'))); await onboard(x, 'Ada', 'female'); await onboard(y, 'Ben', 'male');
+  for (const q of [x, y]) { await q.locator('.sponsor', { hasText: 'Tea from the hills' }).waitFor(); assert.equal(await q.locator('.sponsor a').getAttribute('href'), 'https://example.com/tea'); } await shot(x, 'ads-room'); assert.equal(sql('select count(*) from public.video_queue'), '0', 'nobody waits in the queue behind an ad');
+  for (const q of [x, y]) await q.getByRole('button', { name: 'Close and meet someone' }).click(); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]); assert.equal(await x.locator('.sponsor').isVisible(), false);
+  await x.getByRole('button', { name: 'Next' }).click(); await phase(x, 'searching'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]); // alone, so they meet again
+  await x.getByRole('button', { name: 'Next' }).click(); await x.locator('.sponsor').waitFor(); assert.equal(await y.locator('.sponsor').isVisible(), false, 'only the one who skipped twice'); await x.getByRole('button', { name: 'End', exact: true }).click(); await phase(x, 'idle'); await x.waitForTimeout(1500); assert.equal(sql(`select count(*) from public.video_queue where user_id = (select id from public.profiles where display_name = 'Ada')`), '0');
+  for (const u of ['/guides/', '/guides/questions-to-ask/', '/support/']) { await p.setViewportSize({ width: 360, height: 740 }); await p.goto(BASE + u); await p.waitForTimeout(250); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 360, u); }
 });

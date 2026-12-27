@@ -116,11 +116,19 @@ test('matching: 24 simultaneous searches never double-book anyone', async () => 
 });
 
 test('matching: skipped pairs stay apart for the cooldown, then can meet again', async () => {
-  const { x, y, session } = await pair();
+  sql(`update public.platform_settings set value = 'false' where key = 'rematch_alone'`); const { x, y, session } = await pair();
   await rpc(x, 'leave_session', { p_session: session.id, p_reason: 'skip' });
   await x.search(); assert.equal((await y.search()).state, 'searching');
   sql(`update public.video_sessions set ended_at = now() - interval '31 minutes' where id = '${session.id}'`);
-  assert.equal((await y.poll()).state, 'matched');
+  assert.equal((await y.poll()).state, 'matched'); sql(`update public.platform_settings set value = 'true' where key = 'rematch_alone'`);
+});
+
+test('matching: after a skip others come first, the same person only when nobody else waits, never after staff parted them', async () => {
+  const { x, y, session } = await pair(), older = () => sql(`update public.video_queue set joined_at = now() - interval '5 seconds'`); await rpc(x, 'leave_session', { p_session: session.id, p_reason: 'skip' });
+  await x.search(); assert.equal((await y.search()).state, 'searching', 'not at once'); older(); const again = await y.poll(); assert.equal(again.state, 'matched');
+  await rpc(x, 'leave_session', { p_session: again.session.id, p_reason: 'skip' }); const z = await guest(); await x.search(); await z.search(); older();
+  const other = await rpc(x, 'poll_search', { p_client: x.client }).catch(() => null), mine = sql(`select count(*) from public.active_session_members m join public.active_session_members n on n.session_id = m.session_id and n.user_id <> m.user_id where m.user_id = '${x.uid}' and n.user_id = '${z.uid}'`); assert.equal(mine, '1', 'the new person comes first');
+  const p = await pair(); await rpc(owner, 'admin_end_session', { p_session: p.session.id, p_reason: 'test' }); await p.x.search(); await p.y.search(); older(); assert.equal((await p.y.poll()).state, 'searching', 'staff parted them');
 });
 
 test('matching: blocked people never meet', async () => {

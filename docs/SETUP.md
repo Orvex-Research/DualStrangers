@@ -10,7 +10,7 @@ It is safe to run again. If it prints a notice that `pg_cron` is not available, 
 
 This also creates the photo storage (`avatars` bucket, 512 KB, JPEG and WebP only) and the Realtime publication. It also creates the `branding` bucket for the logo. There is nothing to set up by hand for these.
 
-**Already running an older version?** Run the update files you have not run yet, in order, the same way: [`update-1.sql`](../supabase/update-1.sql) (control centre), then [`update-2.sql`](../supabase/update-2.sql) (safety tools), then [`update-3.sql`](../supabase/update-3.sql) (delete accounts, clear the log), then [`update-4.sql`](../supabase/update-4.sql) (faster matching for big crowds), then [`update-5.sql`](../supabase/update-5.sql) (staff are not counted as visitors). They keep your data and settings.
+**Already running an older version?** Run the update files you have not run yet, in order, the same way: [`update-1.sql`](../supabase/update-1.sql) (control centre), then [`update-2.sql`](../supabase/update-2.sql) (safety tools), then [`update-3.sql`](../supabase/update-3.sql) (delete accounts, clear the log), then [`update-4.sql`](../supabase/update-4.sql) (faster matching for big crowds), then [`update-5.sql`](../supabase/update-5.sql) (staff are not counted as visitors), then [`update-6.sql`](../supabase/update-6.sql) (ads, and meeting again when alone). They keep your data and settings.
 
 ## 2. Turn on guest access
 
@@ -171,11 +171,9 @@ Indexing usually takes days to weeks. **Nobody can guarantee the first page.** "
 
 Prices were read from the providers' sites in December 2026. Each open page uses one connection, so **about 200 people online at once is the ceiling of the free plan.**
 
-## Google AdSense
+## Ads
 
-`scripts/pages/ads.json` holds two public numbers. Change it, run `python3 scripts/pages/pages.py`, commit and push.
+Everything is in the admin console under **Ads**. It needs [`update-6.sql`](../supabase/update-6.sql).
 
-1. `client`: your publisher ID, `ca-pub-` and 16 digits. This adds the verification tag to the home pages, `ads.txt` and a paragraph in the privacy notice. No ads yet.
-2. `slot`: after Google has approved the site, the number of one responsive display ad unit. One labelled ad then appears on the home pages.
-
-Leave Auto ads off in AdSense. [Google does not allow ads on screens made for private communication](https://support.google.com/adsense/answer/1346295), so chat pages never carry ad code. Visitors in Europe get no ads until a Google-certified consent message is set up. While `slot` is set, the home pages use a wider content security policy, because Google's ad code needs it.
+- **Google AdSense:** home pages only. The publisher ID is in `scripts/pages/ads.json`; it puts the verification tag on the home pages and creates `ads.txt`. After Google approves the site, create one responsive display ad unit and enter its number in the console. Leave Auto ads off. [Google does not allow ads on screens made for private communication](https://support.google.com/adsense/answer/1346295), so chat pages never carry Google's code. Visitors in Europe get no Google ad until a certified consent message is set up. The home pages use a wider content security policy, because Google's code needs it.
+- **Your own ad:** a picture, a text and a link, shown before the first search or after a number of skips or people. Never during a chat. Do not use it for ad network code.

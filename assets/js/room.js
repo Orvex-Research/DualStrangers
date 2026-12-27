@@ -177,20 +177,39 @@ async function start() {
     local.srcObject = stream; syncDevices();
     watchDevices();
   }
-  await search();
+  seen.start = true; await search();
 }
 function watchDevices() { stream.getTracks().forEach(t => { t.onended = () => { if (['connected', 'connecting', 'searching'].includes(phase)) { stop(); toast('Your camera or microphone was disconnected.', 'bad'); } }; }); }
 async function search(detail) {
   startedAt = null; greeted = false;
   const id = ++run; teardown(); session = null; unread = 0; chatBadge.hidden = true; thread.close('');
   show('searching', detail);
+  if (!await sponsor(id) || id !== run) return; if (overlay.querySelector('.sponsor')) show('searching', detail);
   try { handle(await rpc('start_search', { p_mode: mode, p_seeking: seeking, p_client: tab, ...(country && state.boot.settings.country_matching_enabled ? { p_country: country } : {}) }), id); }
   catch (e) { if (id === run) { show('idle'); toast(e.message, 'bad'); } return; }
   if (id === run && phase === 'searching') poll = setInterval(() => check(id), 3000 + Math.random() * 1000);
 }
+// The site's own ad, shown only between chats and only as staff set it. Google ads may never appear here.
+const seen = { skips: 0, people: 0, start: false }; let adOpen = false;
+function adDue(s) {
+  if (!s.own_ad_enabled || !(s.own_ad_title || state.boot.brand?.ad)) return false;
+  return (seen.start && s.own_ad_on_start) || (s.own_ad_skips > 0 && seen.skips >= s.own_ad_skips) || (s.own_ad_people > 0 && seen.people >= s.own_ad_people);
+}
+// Resolves to true when the ad was closed, or false when the person left instead.
+function sponsor(id) {
+  const s = state.boot.settings, due = adDue(s); seen.start = false; if (!due) return true; seen.skips = seen.people = 0; adOpen = true;
+  let url = null; try { const u = new URL(s.own_ad_link); if (u.protocol === 'https:') url = u.href; } catch { /* no link */ }
+  const picture = state.boot.brand?.ad && `${sb.storage.from('branding').getPublicUrl('ad.png').data.publicUrl}?v=${state.boot.brand.ad}`; track('own_ad_view');
+  return new Promise(done => {
+    let left = s.own_ad_wait ?? 0, tick; const finish = ok => { clearInterval(tick); adOpen = false; done(ok); };
+    const go = h('button.primary.start', { type: 'button', onclick: () => { track('own_ad_close'); finish(id === run); } }), label = () => { go.disabled = left > 0; go.textContent = left > 0 ? `Continue in ${left}` : 'Close and meet someone'; }; label();
+    fill(overlay, h('div.card.sponsor', h('small', 'Sponsored'), picture && h('img', { src: picture, alt: '' }), s.own_ad_title && h('h1', s.own_ad_title), s.own_ad_text && h('p', s.own_ad_text), url && h('a.button', { href: url, target: '_blank', rel: 'sponsored nofollow noopener', onclick: () => track('own_ad_click') }, s.own_ad_button || 'Learn more'), go));
+    tick = setInterval(() => { if (id !== run) return finish(false); if (left > 0) { left--; label(); } }, 1000);
+  });
+}
 let checking = false;
 async function check(id = run) {
-  if (phase !== 'searching' || checking) return; checking = true;
+  if (phase !== 'searching' || checking || adOpen) return; checking = true;
   try { handle(await rpc('poll_search', { p_client: tab }), id); }
   catch (e) { if (id === run && !['NETWORK', 'RATE_LIMITED', 'UNKNOWN'].includes(e.code)) { stop(); toast(e.message, 'bad'); } }
   finally { checking = false; }
@@ -213,7 +232,7 @@ async function connect(s) {
   let up = false;
   const beat = async () => { try { const r = await rpc('session_ping', { p_session: s.id, p_connected: up }); if (!r.active && session?.id === s.id && id === run && ['connecting', 'connected'].includes(phase)) ended('timeout'); } catch { /* retried */ } };
   ping = setInterval(beat, 25000);
-  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) track('chat_connected'); if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
+  const connected = () => { if (id !== run) return; clearTimeout(away); away = null; const first = !up; up = true; if (phase !== 'connected') { show('connected'); if (first) { seen.people++; track('chat_connected'); } if (first) { const t = startedAt ??= new Date().toISOString(); timer.hidden = false; timer.textContent = duration(t); clearInterval(clock); clock = setInterval(() => { timer.textContent = duration(t); }, 1000); beat(); } } peerNote.hidden = true; };
   show('connecting');
   call = new Call({ client: sb, topic: `session:${s.id}`, caller: s.caller, ice: s.ice, stream,
     onremote: playRemote,
@@ -238,6 +257,7 @@ async function leave(reason, silent, gone) { const s = session; if (!s) return; 
 async function next() {
   if (session) last = { ...session, history: [...thread.history] };
   const s = session, live = phase === 'connected' || phase === 'connecting'; run++; teardown();
+  if (s && live) seen.skips++;
   if (s && live) await rpc('leave_session', { p_session: s.id, p_reason: 'skip' }).catch(() => {});
   await search();
 }
