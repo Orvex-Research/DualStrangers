@@ -24,11 +24,12 @@ function isSecret(key) {
 }
 
 // The rest of the repository (docs, SQL, tests) is not part of the website.
-const SITE = ['404.html', '5b1f0c7e2a9d4e38b6c0f1d2a7e94c13.txt', 'about', 'bn', 'de', 'es', 'favicon.ico', 'fr', 'hi', 'id', 'meet-new-people', 'pt', 'tr', 'CNAME', 'admin', 'alternatives', 'assets', 'index.html', 'llms.txt', 'manifest.webmanifest', 'ometv-alternative', 'omegle-alternative', 'privacy', 'profile', 'robots.txt', 'safety', 'sitemap.xml', 'support', 'talk-to-strangers', 'terms', 'text', 'video'];
+const SITE = ['404.html', 'guides', '5b1f0c7e2a9d4e38b6c0f1d2a7e94c13.txt', 'about', 'bn', 'de', 'es', 'favicon.ico', 'fr', 'hi', 'id', 'meet-new-people', 'pt', 'tr', 'CNAME', 'admin', 'alternatives', 'assets', 'index.html', 'llms.txt', 'manifest.webmanifest', 'ometv-alternative', 'omegle-alternative', 'privacy', 'profile', 'robots.txt', 'safety', 'sitemap.xml', 'support', 'talk-to-strangers', 'terms', 'text', 'video'];
 
 export async function build(env, out) {
   const root = fileURLToPath(new URL('..', import.meta.url)), config = makeConfig(env);
   await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true });
+  await cp(join(root, 'ads.txt'), join(out, 'ads.txt')).catch(() => {}); // only there with an AdSense account
   for (const f of SITE) await cp(join(root, f), join(out, f), { recursive: true });
   await writeFile(join(out, 'config.js'), `export default ${JSON.stringify(config)};\n`);
   if (!config.problem) for (const f of await readdir(out, { recursive: true })) if (f.endsWith('.html')) {

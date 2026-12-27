@@ -170,3 +170,12 @@ Indexing usually takes days to weeks. **Nobody can guarantee the first page.** "
 | TURN | | $0.05 per GB (Cloudflare) |
 
 Prices were read from the providers' sites in December 2026. Each open page uses one connection, so **about 200 people online at once is the ceiling of the free plan.**
+
+## Google AdSense
+
+`scripts/pages/ads.json` holds two public numbers. Change it, run `python3 scripts/pages/pages.py`, commit and push.
+
+1. `client`: your publisher ID, `ca-pub-` and 16 digits. This adds the verification tag to the home pages, `ads.txt` and a paragraph in the privacy notice. No ads yet.
+2. `slot`: after Google has approved the site, the number of one responsive display ad unit. One labelled ad then appears on the home pages.
+
+Leave Auto ads off in AdSense. [Google does not allow ads on screens made for private communication](https://support.google.com/adsense/answer/1346295), so chat pages never carry ad code. Visitors in Europe get no ads until a Google-certified consent message is set up. While `slot` is set, the home pages use a wider content security policy, because Google's ad code needs it.

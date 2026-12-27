@@ -5,11 +5,18 @@ import os,sys,json,hashlib,datetime,re
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.dont_write_bytecode=True
 from lang import T,NAMES,TALKS
 from alt import A as ALTS
+from guides import G as GUIDES
 root=os.path.dirname(os.path.dirname(HERE))
 def w(p,s):
     p=f'{root}/{p}'; os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(s)
 
 BASE='https://dualstrangers.cv'
+# Google AdSense. ads.json holds the publisher ID (ca-pub-...) and, once Google has approved
+# the site, the number of one ad unit. Both are public by nature. Empty means no ads at all.
+ADS=json.load(open(os.path.join(HERE,'ads.json'))); ADS={k:ADS.get(k,'').strip() for k in ('client','slot')}
+if ADS['client'] and not re.fullmatch(r'ca-pub-\d{16}',ADS['client']): sys.exit('ads.json: client must look like ca-pub- and 16 digits')
+if ADS['slot'] and not (ADS['client'] and re.fullmatch(r'\d{8,12}',ADS['slot'])): sys.exit('ads.json: slot must be the number of the ad unit, and needs client')
+AD=f'<aside class="ad wrap" data-client="{ADS["client"]}" data-slot="{ADS["slot"]}" aria-label="Advertisement" hidden><small>Advertisement</small></aside>' if ADS['slot'] else ''
 SOL=dict(video="M4.800 6h7.900A2.800 2.800 0 0 1 15.500 8.800v6.400a2.800 2.800 0 0 1-2.800 2.800H4.800A2.800 2.800 0 0 1 2 15.200V8.800A2.800 2.800 0 0 1 4.800 6zM17 10.400l3.600-2.400c.6-.4 1.400 0 1.400.8v6.400c0 .8-.8 1.200-1.400.8L17 13.600z",text="M12 3.500c-5.500 0-9.800 3.500-9.800 8 0 2.400 1.200 4.600 3.200 6-.1 1-.6 2-1.400 2.800-.3.3-.1.7.3.700 1.900-.1 3.500-.8 4.700-1.700 1 .2 2 .3 3 .3 5.500 0 9.800-3.600 9.800-8.100s-4.300-8-9.800-8z",shield="M12 2.500l7.300 2.700c.4.200.7.600.7 1v5.300c0 5-3.300 8.300-7.600 9.900-.3.100-.5.100-.8 0C7.300 19.800 4 16.500 4 11.500V6.200c0-.4.3-.8.700-1z",user="M12 12a4.300 4.300 0 1 0 0-8.600A4.300 4.300 0 0 0 12 12zM3.800 19.200c0-3.300 3.700-5.400 8.200-5.400s8.200 2.100 8.200 5.400c0 .9-.7 1.600-1.600 1.600H5.400c-.9 0-1.600-.7-1.600-1.600z",next="M4 6.700c0-1.100 1.200-1.700 2.100-1.100l7.400 5.300c.8.500.8 1.700 0 2.200l-7.400 5.300c-.9.6-2.100 0-2.100-1.100zM17 5.800a1.300 1.300 0 0 1 2.600 0v12.400a1.300 1.300 0 0 1-2.600 0z")
 def ic(n,c=''): return f'<svg class="icon {c}" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="{SOL[n]}"/></svg>'
 LAST=os.path.join(HERE,'lastmod.json'); seen=json.load(open(LAST)) if os.path.exists(LAST) else {}; dates={}
@@ -25,12 +32,15 @@ def named(html):
             it=iter(hs); return re.sub(r'<td>',lambda _:f'<td data-label="{next(it)}">',x.group(0))
         return re.sub(r'<tr>.*?</tr>',row,t,flags=re.S)
     return re.sub(r'<table><thead>.*?</table>',one,html,flags=re.S)
+CSP="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co https://*.google-analytics.com https://www.googletagmanager.com; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'"
+# Google's ad code cannot run under the strict policy. Only the home pages, and only once ads are on, use this one.
+ADCSP="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; manifest-src 'self'; connect-src 'self' https: https://*.supabase.co wss://*.supabase.co; frame-src https:; form-action 'self'; base-uri 'none'"
 def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en',alts=False):
     main=named(main); t=T[lang]; home='/' if lang=='en' else f'/{lang}/'; stamp(path,title,desc,main,after,json.dumps(ld))
     here='/'+path.replace('index.html','')
     nav=''.join(f'<a href="{u}"{" aria-current=page" if u==here else ""}>{ic(i)}<span>{t[k]}</span></a>' for u,i,k in [('/video/','video','nav_v'),('/text/','text','nav_t'),('/safety/','shield','nav_s'),('/support/','user','nav_h')])
     about_link='<a href="/about/">About DualStrangers</a>' if lang=='en' else ''
-    learn='<a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/alternatives/">Alternatives compared</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a>' if lang=='en' else f'<a href="/{lang}/{ALTS[lang]["slug"]}/">{ALTS[lang]["link"]}</a>'
+    learn='<a href="/guides/">All guides</a><a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/alternatives/">Alternatives compared</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a>' if lang=='en' else f'<a href="/{lang}/{ALTS[lang]["slug"]}/">{ALTS[lang]["link"]}</a>'
     url=BASE+'/'+path.replace('index.html','')
     seo='' if robots else f"""
 <link rel="canonical" href="{url}">
@@ -46,12 +56,15 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="max-image-preview:large">"""
     if alts: seo+=''.join(f'\n<link rel="alternate" hreflang="{l}" href="{BASE}{u}">' for l,u in alts.items())+f'\n<link rel="alternate" hreflang="x-default" href="{BASE}{alts["en"]}">'
+    front=path=='index.html' or path in [f'{l}/index.html' for l in NAMES]
+    if front and ADS['client']: seo+=f'\n<meta name="google-adsense-account" content="{ADS["client"]}">'
+    csp=ADCSP if front and ADS['slot'] else CSP; adjs='\n<script type="module" src="/assets/js/ads.js"></script>' if front and ADS['slot'] else ''
     data=f'\n<script type="application/ld+json">{json.dumps(ld,ensure_ascii=False)}</script>' if ld else ''
     w(path,f"""<!doctype html>
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co https://*.google-analytics.com https://www.googletagmanager.com; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="{csp}">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{title}</title>
@@ -66,7 +79,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <link rel="stylesheet" href="/assets/css/site.css">
 <script src="/assets/js/early.js"></script>
 <script defer src="/assets/vendor/supabase-2.121.0.js"></script>
-<script type="module" src="/assets/js/{js}.js"></script>{data}
+<script type="module" src="/assets/js/{js}.js"></script>{adjs}{data}
 <script type="speculationrules">{{"prefetch":[{{"where":{{"and":[{{"href_matches":"/*"}},{{"not":{{"href_matches":"/admin/*"}}}}]}},"eagerness":"moderate"}}]}}</script>
 </head>
 <body{attrs}>
@@ -136,6 +149,7 @@ def landing(l):
 <div class="pair"><div><h3>{h('c')}</h3><p>{h('ct')}</p></div><div class="field-art" aria-hidden="true"><div class="paper"><div class="choice"><span>{h('men')}</span><span>{h('women')}</span><span>{h('anyone')}</span></div><p class="fake">{h('start')}</p></div></div></div></section>
 {talks}
 {versus}
+{AD}
 <section class="night"><div class="wrap"><h2>{h('n')}</h2><ul class="steps"><li>{ic('next')}<h3>{h('n1')}</h3><p>{h('n1t')}</p></li><li>{ic('user')}<h3>{h('n2')}</h3><p>{h('n2t')}</p></li><li>{ic('shield')}<h3>{h('n3')}</h3><p>{h('n3t')}</p></li></ul><p><a href="/safety/">{h('safety')}</a></p></div></section>
 <section class="band wrap"><h2>{h('fh')}</h2>{faq(qs)}</section>
 <section class="final"><div class="wrap"><h2>{h('end')}</h2><p>{h('endt')}</p><div class="row"><a class="button big white" href="/video/">{h('video')}</a><button class="big clear" type="button" data-share="{h('h1')}" data-copied="{h('copied')}">{h('share')}</button></div></div></section></div>"""
@@ -224,19 +238,25 @@ TQ=[("Is the text chat saved anywhere?","No. Messages go from your browser strai
 ("What do moderators see if I report someone?","Your report, and the chat only if you choose to attach it from your own device.")]
 page('text/index.html','Random Text Chat with Strangers, Nothing Saved | DualStrangers','Chat by text with a random stranger. Free, no sign-up and no camera. Messages go straight between you and are never saved.','room','',' class="room-page" data-mode="text"',after=about('Random text chat that leaves nothing behind','Not in the mood for the camera? Type with a random person instead. Your messages go directly to them and are never stored.',[('Pick who to meet','Men, women or anyone, anywhere in the world.'),('Start typing','You see when they are writing and when they have read your message.'),('Begin again','Press Next and the page is clean for someone new.')],'Text chat questions',TQ),ld={"@context":"https://schema.org",**faqld(TQ)})
 page('profile/index.html','Your profile | DualStrangers','Edit your guest profile.','profile','','',NO)
-page('support/index.html','Contact and support | DualStrangers','Contact the DualStrangers team for help with your account, a report or an appeal.','support')
+page('support/index.html','Contact and support | DualStrangers','Contact the DualStrangers team for help with your account, a report or an appeal.','support',after=about('What we can help with','Write to the DualStrangers team in the box above. No email address is needed: the answer arrives here, on this page, in the same browser.',[('Safety','Report a person or tell us about a threat. In danger, call your local emergency number first.'),('Your account','Ask why an account was paused, appeal a ban, or get help with deleting your data.'),('The website','Tell us about a call that will not connect, a mistake on a page, a copyright question or an idea.')],'Before you write',[('My camera or microphone does not work','Most cases are solved by the steps in <a href="/guides/camera-or-microphone-not-working/">our camera and microphone guide</a>.'),('Someone threatens to share a recording of me','Do not pay. Read <a href="/guides/stay-safe-from-scams/">what to do now</a>, then report the person to us.'),('How do I delete my account?','Open your <a href="/profile/">profile</a> and choose Delete my account. It takes effect at once.')]))
 page('404.html','Page not found | DualStrangers','Page not found.','doc','<section class="notice"><h1>This page does not exist</h1><p>The address may be mistyped, or the page has moved.</p><div class="row"><a class="button primary" href="/">Go to the home page</a></div></section>','',NO)
 page('safety/index.html','Stay Safe When Chatting with Strangers | DualStrangers','Practical safety guidelines for random video and text chat: what to keep private, what is not allowed, and how to block and report.','doc','''<article class="doc"><h1>Safety guidelines</h1><p class="lead">You are meeting people you know nothing about. Most are here to talk. These habits protect you from the ones who are not.</p>
 <h2>Protect yourself</h2><ul><li>Keep your full name, address, workplace, school, phone number and social accounts to yourself.</li><li>Check what is visible behind you: letters, uniforms, street views, screens.</li><li>Never send money, gift cards, codes or documents, whatever the story.</li><li>Assume anything on camera can be recorded by the other person, even though we do not record it.</li><li>Video and text chats connect the two devices directly, so a technically skilled person could see your IP address. A VPN hides it.</li><li>If someone threatens to share images of you, stop replying, do not pay, keep the evidence and contact your local police. You are not at fault.</li></ul>
 <h2>Not allowed here</h2><ul><li>Anyone under 18, and any sexual content involving minors. We ban for this and report it to the authorities.</li><li>Nudity or sexual acts on camera.</li><li>Harassment, threats, hate, or pressure to do something on camera.</li><li>Recording or sharing someone without their permission.</li><li>Scams, advertising, prostitution or selling anything illegal.</li><li>Pretending to be someone else, or to be DualStrangers staff.</li></ul>
 <h2>When something is wrong</h2><p>Press <strong>Next</strong> to leave at once. Press <strong>Block</strong> so you never meet that person again. Press <strong>Report</strong> to tell our moderators. They cannot see your chat unless you attach it to the report, and you can do that only before you meet someone new.</p>
 <h2>How to recognise our staff</h2><p>Real staff messages appear in the support area with a shield and the words “DualStrangers staff”. Staff never appear as a random stranger. They can ask to join your chat, but it happens only if both of you agree, and you can remove them at any time. In an emergency they may speak to you both at once. They then cannot see, hear or read you unless you both allow it.</p><p>If you or someone else is in danger, contact your local emergency services first.</p></article>''')
+for i,(slug,title,desc,head,card,body) in enumerate(GUIDES):
+    more=''.join(f'<li><a href="/guides/{x[0]}/">{x[3]}</a></li>' for x in [GUIDES[(i+k)%len(GUIDES)] for k in (1,2,3)])
+    p=f'guides/{slug}/index.html'; mins=max(3,round(len(re.sub('<[^>]+>',' ',body).split())/200))
+    page(p,title,desc,'doc',f'<article class="doc"><p class="trail"><a href="/guides/">Guides</a></p><h1>{head}</h1><p class="by">By the DualStrangers team. {mins} minute read.</p>{body}<h2>Read next</h2><ul>{more}</ul></article>',ld={"@context":"https://schema.org","@graph":[crumbs(head,f"/guides/{slug}/"),{"@type":"Article","headline":head,"description":desc,"inLanguage":"en","datePublished":"2026-12-27","mainEntityOfPage":f"{BASE}/guides/{slug}/","image":BASE+"/brand/share.png","author":{"@id":BASE+"/#org"},"publisher":ORG}]})
+page('guides/index.html','Guides to Better, Safer Chats With Strangers | DualStrangers','Free guides to random video and text chat: questions to ask, looking good on camera, fixing a microphone, practising a language and avoiding scams.','doc','<article class="doc"><h1>Guides</h1><p class="lead">Practical help for talking to people you have never met: what to say, how to look and sound good, how to stay safe and what to do when the technology does not behave.</p><ul class="cards">'+''.join(f'<li><a href="/guides/{g[0]}/"><h2>{g[3]}</h2><p>{g[4]}</p></a></li>' for g in GUIDES)+'<li><a href="/talk-to-strangers/"><h2>How to talk to strangers online</h2><p>Openers for the first ten seconds, small games, and when to move on.</p></a></li></ul><p>Missing something? <a href="/support/">Tell us what you would like to read</a>.</p></article>',ld={"@context":"https://schema.org","@graph":[crumbs("Guides","/guides/")]})
+ADNOTE='<h2>Advertising</h2><p>Our home pages may show ads from Google. There are never ads in or around a chat, a profile or support. Google and its partners may place and read cookies in your browser, or use similar technology and your IP address, to show and measure ads, and may use your visits to this and other websites to choose them. We never give them your name, your profile, your chats or whom you meet. You can turn off personalised ads in <a href="https://adssettings.google.com/" rel="noopener">Google Ads Settings</a> and read <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">how Google uses data from sites like ours</a>.</p>' if ADS['client'] else ''
 page('privacy/index.html','Privacy notice | DualStrangers','What DualStrangers stores, what it never stores, and how to delete your account. Video, voice and text chats are not saved.','doc','''<article class="doc"><h1>Privacy notice</h1><p class="lead">DualStrangers works without your name, email or phone number. This page lists what we do store.</p>
 <h2>What we store</h2><ul><li><strong>Your guest profile:</strong> an anonymous ID, display name, gender, age, and your bio and photo if you add them. The people you are matched with see your profile.</li><li><strong>Who you want to meet,</strong> so we can match you.</li><li><strong>Matches:</strong> when a match was made and how it ended. For <span data-setting="match_record_days">7</span> days we can connect a match to a report or block you make about it.</li><li><strong>Blocks, reports and support messages.</strong></li><li><strong>Connection details:</strong> when you were last online, your IP address, the country it points to and your browser type. We use them to stop abuse and to enforce blocks. They are deleted 30 days after your last visit, unless the account is banned. If the setting is on, phones that share their battery level also send that.</li></ul>
 <h2>What we do not do</h2><ul><li>We do not record calls, and nobody can watch one secretly. A staff member can see or hear a chat only after both people in it agree, and is shown to both. In an emergency, staff may speak to both people at once, without seeing, hearing or reading anything from them.</li><li>We do not receive or store your text chats, photos or voice notes. They go straight to the other person and exist only on your two open pages. If you reload by accident, your own tab keeps the text for a few seconds so that the chat can continue. Moderators see a chat only when a participant attaches a copy to a report. Your browser checks your own messages against a list of banned words. If one matches, only that word is sent to us.</li><li>We do not show your country to the people you meet. If country choice is available, it is used to match you with people who asked for it. It may also be checked to enforce regional restrictions. We count blocked attempts per country and store nothing about the person.</li><li>We do not sell your data or show third-party ads.</li></ul>
 <h2>Direct connections and your IP address</h2><p>Video, voice and text travel directly between the two devices and is encrypted. To make that possible, each device learns the other’s IP address, which can reveal an approximate location. On some networks an encrypted relay is used instead.</p>
 <h2>On your device</h2><p>Your browser keeps the sign-in for your guest account, a few preferences and, unless you refuse, the Google Analytics cookies that tell a new visit from a returning one. Clearing your browser data removes them, and you would then start as a new guest.</p>
-<h2>Services we use</h2><p>Supabase stores the data above and handles sign-in. GitHub and Cloudflare deliver this website. Google Analytics counts visits: it receives the page address, your browser type, an approximate location derived from your IP address, and simple counts such as “a call started”. It never receives your name, your profile, your chats or whom you meet, and we do not use it for advertising. In Europe it starts only if you allow it. They process your IP address to do so. A public STUN server from Cloudflare or Google helps set up calls.</p>
+'''+ADNOTE+'''<h2>Services we use</h2><p>Supabase stores the data above and handles sign-in. GitHub and Cloudflare deliver this website. Google Analytics counts visits: it receives the page address, your browser type, an approximate location derived from your IP address, and simple counts such as “a call started”. It never receives your name, your profile, your chats or whom you meet, and we do not use it for advertising. In Europe it starts only if you allow it. They process your IP address to do so. A public STUN server from Cloudflare or Google helps set up calls.</p>
 <h2>Keeping and deleting</h2><p>Guest accounts that are not used for <span data-setting="inactive_guest_days">90</span> days are deleted, unless they have a photo or were banned. You can delete your account yourself on your <a href="/profile/">profile page</a>. Reports are kept without your account ID so we can protect others.</p>
 <p>Questions or requests about your data: use the <a href="/support/">support page</a>.</p></article>''')
 page('terms/index.html','Terms of use | DualStrangers','The terms for using DualStrangers random video and text chat, for adults aged 18 and over.','doc','''<article class="doc"><h1>Terms of use</h1><p class="lead">By using DualStrangers you agree to these terms. If you do not agree, please do not use it.</p>
@@ -290,7 +310,7 @@ w('llms.txt',f'''# DualStrangers
 - [Omegle alternative]({BASE}/omegle-alternative/)
 - [Meet new people without a dating app]({BASE}/meet-new-people/)
 - [How to talk to strangers]({BASE}/talk-to-strangers/)
-- [Safety guidelines]({BASE}/safety/)
+'''+''.join(f'- [{g[3]}]({BASE}/guides/{g[0]}/): {g[4]}\n' for g in GUIDES)+f'''- [Safety guidelines]({BASE}/safety/)
 - [Privacy notice]({BASE}/privacy/)
 ''')
 NOINDEX=('404.html','profile/index.html')
@@ -300,3 +320,6 @@ json.dump(dates,open(LAST,'w'),indent=0,sort_keys=True)
 w('manifest.webmanifest',json.dumps({"name":"DualStrangers","short_name":"DualStrangers","description":"Random video and text chat between two strangers.","start_url":"/","display":"standalone","background_color":"#ffffff","theme_color":"#0e0e14","icons":[{"src":"/brand/icon.png","sizes":"any","type":"image/png","purpose":"any maskable"}]},indent=1)+"\n")
 
 w('5b1f0c7e2a9d4e38b6c0f1d2a7e94c13.txt','5b1f0c7e2a9d4e38b6c0f1d2a7e94c13')
+# ads.txt tells advertisers who may sell ads for this domain. It exists only with an AdSense account.
+if ADS['client']: w('ads.txt',f'google.com, {ADS["client"][3:]}, DIRECT, f08c47fec0942fa0\n')
+elif os.path.exists(f'{root}/ads.txt'): os.remove(f'{root}/ads.txt')

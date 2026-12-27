@@ -195,7 +195,7 @@ test('search engines: unique titles, canonical links, valid structured data, no 
     assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 168, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 29);
+  assert.equal(seen.size, 37);
   for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 10, 'every language lists all others and x-default'); }
   const page = await (await fetch(BASE + '/admin/login/')).text(), v = page.match(/login\.js(\?v=\w{10})"/)[1], js = await (await fetch(BASE + '/assets/js/admin/core.js')).text();
   assert.ok(js.includes(`from '/config.js${v}'`) && !/from '[^']+\.js'/.test(js), 'every import carries the version'); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
@@ -215,7 +215,7 @@ test('no page errors, CSP violations or console errors anywhere', () => assert.d
 
 test('the daily search check passes on this build', async () => {
   const { execFile } = await import('node:child_process'), out = await new Promise(r => execFile('node', [new URL('../scripts/seo-check.mjs', import.meta.url).pathname, BASE], (e, o) => r(o)));
-  assert.match(out, /All good: 29 pages/);
+  assert.match(out, /All good: 37 pages/);
 });
 
 test('the start screen fits every window without inner scrollbars', async () => {
@@ -329,4 +329,11 @@ test('admin: fits every window, login is centred, staff are not counted as onlin
   await a.reload(); await a.waitForTimeout(900); assert.equal(on(), 'f', 'still hidden while the public site is open in another tab');
   for (const u of ['', 'live/', 'users/', 'support/', 'matching/', 'countries/', 'roles/', 'settings/']) { await tab.goto(BASE + '/admin/' + u); await tab.locator('main .panel').first().waitFor(); await tab.waitForTimeout(300); for (const width of [768, 920, 1080, 1280]) { await tab.setViewportSize({ width, height: 900 }); await tab.waitForTimeout(80); const cut = await tab.evaluate(() => Math.max(document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.scroll')].map(s => s.scrollWidth - s.clientWidth))); if (cut > 2) wrong.push([u, width, cut]); } }
   assert.deepEqual(wrong, []);
+});
+
+test('ads: none in the site as published without an account, and never on chat pages', async () => {
+  const { readFile } = await import('node:fs/promises'), ads = JSON.parse(await readFile(new URL('../scripts/pages/ads.json', import.meta.url))), read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
+  for (const f of ['video/index.html', 'text/index.html', 'profile/index.html', 'support/index.html', 'safety/index.html', 'admin/index.html']) assert.doesNotMatch(await read(f), /ads\.js|googlesyndication|unsafe-eval/, f);
+  if (!ads.slot) assert.doesNotMatch(await read('index.html'), /ads\.js|unsafe-eval/);
+  const p = await person(); for (const u of ['/guides/', '/guides/questions-to-ask/', '/support/']) { await p.goto(BASE + u); await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(250); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 360, u); }
 });
