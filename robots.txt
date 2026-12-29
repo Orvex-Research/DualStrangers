@@ -2,6 +2,7 @@
 User-agent: *
 Disallow: /admin/
 Disallow: /profile/
+Disallow: /bn/profile/
 Disallow: /docs/
 Disallow: /tests/
 Disallow: /supabase/
@@ -24,6 +25,7 @@ User-agent: MistralAI-User
 User-agent: Meta-ExternalAgent
 Disallow: /admin/
 Disallow: /profile/
+Disallow: /bn/profile/
 Disallow: /docs/
 Disallow: /tests/
 Disallow: /supabase/

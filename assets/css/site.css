@@ -202,3 +202,6 @@ button, .button { transition: background .25s ease, color .25s ease, transform .
 /* Phones: name and count share the bar without touching */
 .segments .four { grid-template-columns: repeat(4, 1fr); } @media (max-width: 899px) { .brand { min-width: 0; } .logo { font-size: 1.08rem; gap: .45rem; } .logo svg { width: 27px; height: 27px; } .top-end { gap: .38rem; } .room-page .online { flex: none; } } @media (max-width: 420px) { .segments .four { grid-template-columns: 1.15fr .85fr 1.1fr .9fr; } .segments .four span { padding-inline: .2rem; font-size: .92rem; } } @media (max-width: 340px) { .segments .four { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 420px) { .online.many span { display: none; } }
+
+/* Bangla: joined letters need normal spacing and a little more height */
+:lang(bn) body, body:lang(bn) { font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla', 'Bangla Sangam MN', Inter, system-ui, sans-serif; } :lang(bn) :is(h1, h2, h3, p, a, button, span, strong, summary, li, label, td, th) { letter-spacing: 0; } :lang(bn) .hero h1 { line-height: 1.18; } :lang(bn) .doc h1 { line-height: 1.22; }

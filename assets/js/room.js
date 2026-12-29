@@ -1,5 +1,5 @@
 // Random video and text chat. States: idle → searching → connecting → connected → ended.
-import { h, fill, icon, $, act, toast, confirmBox, dialog, duration } from './lib.js';
+import { h, fill, icon, $, act, toast, confirmBox, dialog, duration, LANG_BASE } from './lib.js';
 import { sb, state, on, rpc, beacon, prefs } from './api.js';
 import { byName } from './countries.js';
 import { page, avatar, ensureProfile, seekPicker, reportDialog, supportBanner, mark } from './layout.js';
@@ -158,7 +158,7 @@ function show(next, detail) {
   if (!session) { peerCard.replaceChildren(); fill(themBlank, icon('user')); }
   const startBtn = (label = 'Start') => h('button.primary.start', { type: 'button', onclick: act(start) }, icon(isVideo ? 'video' : 'text'), label);
   if (phase === 'idle') fill(overlay, h('div.card.lobby', h('div.lobby-form', h('h1', isVideo ? 'Random video chat' : 'Random text chat'), h('p', isVideo ? 'You will be connected to someone at random, anywhere in the world. Your camera starts when you press Start.' : 'You will be connected to someone at random, anywhere in the world.'),
-    seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: '/safety/' }, 'Stay safe on camera')] : h('a', { href: '/safety/' }, 'Safety guidelines'))), h('div.lobby-art', { 'aria-hidden': 'true' }, h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }))));
+    seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn(), autoLabel, h('p.fine', isVideo ? ['Calls are not recorded. ', h('a', { href: (LANG_BASE + '/safety/') }, 'Stay safe on camera')] : h('a', { href: (LANG_BASE + '/safety/') }, 'Safety guidelines'))), h('div.lobby-art', { 'aria-hidden': 'true' }, h('img', { src: '/assets/img/person-a.svg', alt: '' }), h('img', { src: '/assets/img/person-b.svg', alt: '' }))));
   if (phase === 'searching') fill(overlay, h('div.searching', radar(), h('h1', detail ?? 'Connecting you with someone new'), h('div.dots3', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
   if (phase === 'connecting') { overlay.querySelector('.radar')?.classList.add('found'); if (!overlay.querySelector('.searching')) fill(overlay, h('div.searching', radar(), h('h1', 'Connecting you with someone new'), h('div.dots3', h('i'), h('i'), h('i')))); }
   if (phase === 'ended' && isVideo) fill(overlay, h('div.card', h('h1', detail), seekPicker(seeking, v => { seeking = v; }), countryPicker(), startBtn('Find someone new'), autoLabel, session && h('button.ghost', { type: 'button', onclick: () => c.report.click() }, `Report ${session.peer.display_name}`), h('button.ghost', { type: 'button', onclick: () => share() }, 'Invite a friend')));
@@ -171,7 +171,7 @@ async function start() {
   if (isVideo && !(stream && stream.getTracks().every(t => t.readyState === 'live'))) {
     stopStream(stream); stream = null;
     try { stream = await openCamera({ voice: canSpeak() }); }
-    catch (e) { return void (e.noDevice ? dialog({ title: 'No camera found', body: h('p', e.message), actions: [{ label: 'Try again', cls: 'ghost', run: () => { setTimeout(start); } }, { label: 'Use text chat', run: () => { location.href = '/text/'; } }] }) : toast(e.message, 'bad')); }
+    catch (e) { return void (e.noDevice ? dialog({ title: 'No camera found', body: h('p', e.message), actions: [{ label: 'Try again', cls: 'ghost', run: () => { setTimeout(start); } }, { label: 'Use text chat', run: () => { location.href = (LANG_BASE + '/text/'); } }] }) : toast(e.message, 'bad')); }
     if (!stream.getVideoTracks().length) toast('No camera found. You are joining with your microphone only.'); else if (!stream.getAudioTracks().length) toast(canSpeak() ? 'No microphone found. You are joining with video only.' : 'Voice is switched off for your profile. You can use video and text.');
     cameraCount().then(n => { flipBtn.hidden = n < 2; });
     local.srcObject = stream; syncDevices();

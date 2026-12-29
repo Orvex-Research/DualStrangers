@@ -196,7 +196,7 @@ test('search engines: unique titles, canonical links, valid structured data, no 
     assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 168, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 39);
+  assert.equal(seen.size, 52);
   for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 11, 'every language lists all others and x-default'); }
   const page = await (await fetch(BASE + '/admin/login/')).text(), v = page.match(/login\.js(\?v=\w{10})"/)[1], js = await (await fetch(BASE + '/assets/js/admin/core.js')).text();
   assert.ok(js.includes(`from '/config.js${v}'`) && !/from '[^']+\.js'/.test(js), 'every import carries the version'); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
@@ -216,7 +216,7 @@ test('no page errors, CSP violations or console errors anywhere', () => assert.d
 
 test('the daily search check passes on this build', async () => {
   const { execFile } = await import('node:child_process'), out = await new Promise(r => execFile('node', [new URL('../scripts/seo-check.mjs', import.meta.url).pathname, BASE], (e, o) => r(o)));
-  assert.match(out, /All good: 39 pages/);
+  assert.match(out, /All good: 52 pages/);
 });
 
 test('the start screen fits every window without inner scrollbars', async () => {
@@ -302,7 +302,7 @@ test('phones: no page is wider than the screen, admin menu stays slim', async ()
     if (m.w > 375 || m.side > 70 || m.thin) wide.push([u, m]); if (['', 'users/', 'live/'].includes(u)) await shot(a, 'ph-' + (u.slice(0, -1) || 'dash'));
   }
   const p = await person(); await p.setViewportSize({ width: 360, height: 740 });
-  for (const u of ['/', '/ar/', '/ar/ometv-alternative/', '/bn/', '/de/', '/alternatives/', '/ometv-alternative/', '/privacy/', '/support/', '/video/', '/text/']) { await p.goto(BASE + u); await p.waitForTimeout(300); const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 360) wide.push([u, w]); }
+  for (const u of ['/', '/bn/video/', '/bn/text/', '/bn/random-video-chat-bangladesh/', '/random-video-chat-bangladesh/', '/bn/guides/', '/ar/', '/ar/ometv-alternative/', '/bn/', '/de/', '/alternatives/', '/ometv-alternative/', '/privacy/', '/support/', '/video/', '/text/']) { await p.goto(BASE + u); await p.waitForTimeout(300); const w = await p.evaluate(() => document.documentElement.scrollWidth); if (w > 360) wide.push([u, w]); }
   assert.deepEqual(wide, []); await p.goto(BASE + '/'); await p.waitForTimeout(500); await shot(p, 'ph-home'); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1200); await shot(p, 'ph-talks');
   await p.setViewportSize({ width: 1280, height: 800 }); await p.locator('.talks').scrollIntoViewIfNeeded(); await p.waitForTimeout(1500); await shot(p, 'talks'); const n = await p.evaluate(() => [...document.querySelectorAll('.talks li')].findIndex(l => l.classList.contains('on'))); await p.locator('.arrow.next').click(); await p.waitForFunction(n => !document.querySelectorAll('.talks li')[n].classList.contains('on'), n);
 });
@@ -354,4 +354,12 @@ test('header on phones: name and online count never touch, and the count follows
   for (const width of [360, 375, 390, 430, 768]) { await p.setViewportSize({ width, height: 780 }); await p.goto(BASE + '/video/'); await p.locator('.online.ready').waitFor(); await p.locator('.segments label').first().waitFor(); const g = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return [r('.online').left - r('.logo b').right, document.documentElement.scrollWidth - innerWidth, new Set([...document.querySelectorAll('.segments label')].map(l => Math.round(l.getBoundingClientRect().top))).size]; }); assert.ok(g[0] >= 4 && g[1] <= 0 && g[2] === 1, `${width}: ${g}`); if (width === 360) await shot(p, 'header-360'); }
   assert.equal((await p.locator('.logo').first().textContent()).trim(), 'DualStrangers');
   setting('online_min', 20000); await p.goto(BASE + '/video/'); await p.waitForTimeout(700); assert.equal(await p.locator('.online.ready').count(), 0); setting('online_min', 1);
+});
+
+test('Bangla: the whole chat is in Bangla, links stay there, and what people write is never translated', async () => {
+  const [x, y] = await Promise.all([person(), person()]); await x.goto(BASE + '/bn/video/'); await y.goto(BASE + '/video/'); const fillIn = async (p, name, g, start, go) => { await p.getByRole('button', { name: start, exact: true }).click(); await p.fill('#p-name', name); await p.selectOption('#p-gender', g); await p.fill('#p-age', '27'); await p.check('#p-adult'); await p.getByRole('button', { name: go }).click(); };
+  await x.getByRole('button', { name: 'শুরু করুন', exact: true }).waitFor(); await x.waitForTimeout(600); await shot(x, 'bn-lobby'); await fillIn(x, 'Rafi', 'male', 'শুরু করুন', 'এগিয়ে যান'); await fillIn(y, 'Start', 'female', 'Start', 'Continue'); await Promise.all([phase(x, 'connected'), phase(y, 'connected')]);
+  await y.fill('.message-input', 'Next'); await y.keyboard.press('Enter'); await x.locator('.theirs p', { hasText: 'Next' }).waitFor(); assert.equal(await x.locator('.peer-card strong').textContent(), 'Start'); await x.waitForTimeout(500); await shot(x, 'bn-call');
+  const left = await x.evaluate(() => { const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT), o = new Set(); while (w.nextNode()) { const t = w.currentNode.data.trim(); if (/[A-Za-z]{2}/.test(t) && !/^\d+:\d+/.test(t)) o.add(t); } return [...o].sort(); }); assert.deepEqual(left, ['Next', 'Start']);
+  await x.getByRole('button', { name: 'শেষ', exact: true }).click(); await phase(x, 'idle'); for (const u of ['/bn/support/', '/bn/profile/', '/bn/video/']) { await x.goto(BASE + u); await x.waitForTimeout(600); const bad = await x.$$eval('main a[href^="/"], header a[href^="/"]', l => l.map(a => a.getAttribute('href')).filter(h => !h.startsWith('/bn/'))); assert.deepEqual(bad, [], u); }
 });

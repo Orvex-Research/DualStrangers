@@ -11,6 +11,7 @@
 
 - [About DualStrangers](https://dualstrangers.cv/about/): facts, matching, moderation and limits
 - [Random video chat](https://dualstrangers.cv/video/)
+- [Random video chat for Bangladesh](https://dualstrangers.cv/random-video-chat-bangladesh/), also [in Bangla](https://dualstrangers.cv/bn/random-video-chat-bangladesh/)
 - [Random text chat](https://dualstrangers.cv/text/)
 - [Alternatives compared](https://dualstrangers.cv/alternatives/): DualStrangers, OmeTV, Emerald Chat and Omegle, with sources
 - [OmeTV alternative](https://dualstrangers.cv/ometv-alternative/)

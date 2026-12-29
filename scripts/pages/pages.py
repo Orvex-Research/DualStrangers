@@ -6,6 +6,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.do
 from lang import T,NAMES,TALKS
 from alt import A as ALTS
 from guides import G as GUIDES
+from bangla import B as BANGLA
 root=os.path.dirname(os.path.dirname(HERE))
 def w(p,s):
     p=f'{root}/{p}'; os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(s)
@@ -34,12 +35,16 @@ def named(html):
 CSP="default-src 'none'; script-src 'self' 'inline-speculation-rules' https://challenges.cloudflare.com https://www.googletagmanager.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co https://*.google-analytics.com https://www.googletagmanager.com; media-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'"
 # Google's ad code cannot run under the strict policy. Only the home pages use this one.
 ADCSP="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' https:; img-src 'self' data: blob: https: https://*.supabase.co; media-src 'self' blob: https:; manifest-src 'self'; connect-src 'self' https: https://*.supabase.co wss://*.supabase.co; frame-src https:; form-action 'self'; base-uri 'none'"
+# These pages exist in English and, under /bn/, in Bangla.
+PAIRS=['video/','text/','support/','safety/','privacy/','terms/','guides/','random-video-chat-bangladesh/']
 def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en',alts=False):
+    k=path.replace('index.html','').removeprefix('bn/')
+    if not alts and k in PAIRS: alts={'en':'/'+k,'bn':'/bn/'+k}
     main=named(main); t=T[lang]; home='/' if lang=='en' else f'/{lang}/'; stamp(path,title,desc,main,after,json.dumps(ld))
     here='/'+path.replace('index.html','')
-    nav=''.join(f'<a href="{u}"{" aria-current=page" if u==here else ""}>{ic(i)}<span>{t[k]}</span></a>' for u,i,k in [('/video/','video','nav_v'),('/text/','text','nav_t'),('/safety/','shield','nav_s'),('/support/','user','nav_h')])
+    nav=''.join(f'<a href="{u}"{" aria-current=page" if ("/bn" if lang=="bn" else "")+u==here else ""}>{ic(i)}<span>{t[k]}</span></a>' for u,i,k in [('/video/','video','nav_v'),('/text/','text','nav_t'),('/safety/','shield','nav_s'),('/support/','user','nav_h')])
     about_link='<a href="/about/">About DualStrangers</a>' if lang=='en' else ''
-    learn='<a href="/guides/">All guides</a><a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/alternatives/">Alternatives compared</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a>' if lang=='en' else f'<a href="/{lang}/{ALTS[lang]["slug"]}/">{ALTS[lang]["link"]}</a>'
+    learn='<a href="/random-video-chat-bangladesh/">Random video chat Bangladesh</a><a href="/guides/">All guides</a><a href="/meet-new-people/">Meet new people online</a><a href="/talk-to-strangers/">How to talk to strangers</a><a href="/alternatives/">Alternatives compared</a><a href="/ometv-alternative/">OmeTV alternative</a><a href="/omegle-alternative/">Omegle alternative</a>' if lang=='en' else ('<a href="/random-video-chat-bangladesh/">বাংলাদেশে র‍্যান্ডম ভিডিও চ্যাট</a><a href="/guides/">বাংলা গাইড</a>' if lang=='bn' else '')+f'<a href="/{lang}/{ALTS[lang]["slug"]}/">{ALTS[lang]["link"]}</a>'
     url=BASE+'/'+path.replace('index.html','')
     seo='' if robots else f"""
 <link rel="canonical" href="{url}">
@@ -59,7 +64,7 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
     if front and ADS['client']: seo+=f'\n<meta name="google-adsense-account" content="{ADS["client"]}">'
     csp=ADCSP if front and ADS['client'] else CSP; adjs=f'\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={ADS["client"]}" crossorigin="anonymous"></script>\n<script type="module" src="/assets/js/ads.js"></script>' if front and ADS['client'] else ''
     data=f'\n<script type="application/ld+json">{json.dumps(ld,ensure_ascii=False)}</script>' if ld else ''
-    w(path,f"""<!doctype html>
+    out=f"""<!doctype html>
 <html lang="{lang}"{" dir=rtl" if lang=="ar" else ""}>
 <head>
 <meta charset="utf-8">
@@ -94,7 +99,10 @@ def page(path,title,desc,js,main='',attrs='',robots='',after='',ld=None,lang='en
 <noscript><p>DualStrangers needs JavaScript to connect you with people.</p></noscript>
 </body>
 </html>
-""")
+"""
+    # Bangla pages lead to Bangla pages.
+    if lang=='bn': out=re.sub(r'href="/(video|text|support|profile|safety|privacy|terms|guides|random-video-chat-bangladesh)/',r'href="/bn/\1/',out)
+    w(path,out)
 NO='\n<meta name="robots" content="noindex">'
 
 A="""<path d="M20 394c6-92 62-124 132-124s126 32 132 124z" fill="#10286e"/><path d="M152 270c70 0 126 32 132 124h-60c0-60-30-104-72-124z" fill="#0b1c50"/><path d="M128 226h50v52c-10 16-40 16-50 0z" fill="#c98a68"/><path d="M128 240c14 16 36 16 50 0v20c-14 10-36 8-50-4z" fill="#a96d50"/><ellipse cx="153" cy="186" rx="50" ry="60" fill="#e0a27e"/><path d="M178 134c34 26 34 86-4 106 18-34 18-72 4-106z" fill="#c98a68"/><path d="M98 184c-10-58 20-86 60-84 42 0 62 32 48 86-6-28-18-42-36-46-26 10-52 8-66 10-4 10-6 20-6 34z" fill="#1b1430"/><path d="M134 208c10 12 28 12 38 0" fill="none" stroke="#8a4d38" stroke-width="5" stroke-linecap="round"/><circle cx="134" cy="182" r="5" fill="#241447"/><circle cx="172" cy="182" r="5" fill="#241447"/>"""
@@ -289,7 +297,40 @@ def admin(path,title,js,extra=''):
 for p,t,j in [('index.html','Dashboard','dashboard'),('live/index.html','Live Center','live'),('users/index.html','Users','users'),('matching/index.html','Gender and matching','matching'),('countries/index.html','Country blocking','countries'),('reports/index.html','Reports','reports'),('support/index.html','Support inbox','support'),('roles/index.html','Admin roles','roles'),('logs/index.html','Activity log','logs'),('settings/index.html','Settings','settings'),('branding/index.html','Branding','branding'),('ads/index.html','Ads','ads'),('appearance/index.html','Appearance','appearance'),('ips/index.html','IP blocks','ips'),('join/index.html','Join a chat','join')]: admin(p,t,j)
 admin('login/index.html','Sign in','login',' class="login"')
 BOTS=['Googlebot','Bingbot','OAI-SearchBot','ChatGPT-User','GPTBot','Claude-SearchBot','Claude-User','ClaudeBot','PerplexityBot','Perplexity-User','Google-Extended','Applebot','Applebot-Extended','DuckAssistBot','MistralAI-User','Meta-ExternalAgent']
-w('robots.txt','# Search engines and AI assistants are welcome to read and cite the public pages.\n'+(OFF:=''.join(f'Disallow: /{d}/\n' for d in ['admin','profile','docs','tests','supabase'])).join(['User-agent: *\n','\n'+''.join(f'User-agent: {b}\n' for b in BOTS),''])+f'\nSitemap: {BASE}/sitemap.xml\n')
+# ───────── Bangladesh, in both languages
+BE=[("Is it only for people in Bangladesh?","No. Matching is random and worldwide, so you may meet someone from Dhaka or from Denmark. If country choice is switched on, you will find it on the start screen."),
+("Can I use it in Bangla?","Yes. The <a href=\"/bn/video/\">Bangla pages</a> show every button, message and rule in Bangla, and support answers in Bangla too."),
+("Does it work on mobile data?","Usually, yes. Some networks block direct video calls. If a call does not connect, change between Wi-Fi and mobile data. Text chat uses very little data."),
+("Do I need an app or an account?","Neither. It runs in Chrome or Safari, and you start with a name, your age and your gender."),
+("When are most people there?","The site is new, so quiet hours happen. Evenings in Bangladesh, roughly 9 pm to midnight, are a good time to try.")]
+page('random-video-chat-bangladesh/index.html','Random Video Chat Bangladesh: Free, in Bangla and English | DualStrangers','Random video chat for Bangladesh in Bangla and English. Meet a stranger by video or text, free, with no app or sign-up. For adults aged 18 and over.','doc',f'''<article class="doc"><h1>Random video chat for Bangladesh</h1><p class="lead">Talking to strangers one at a time has become a small craze in Bangladesh. DualStrangers lets you do it face to face or in writing, with every button in Bangla or English.</p><p class="row"><a class="button primary" href="/bn/video/">বাংলায় শুরু করুন</a><a class="button" href="/video/">Start in English</a></p>
+<h2>What you can do here</h2><ul><li><strong>Video, voice or text.</strong> Keep the camera on, talk with it off, or only <a href="/text/">write</a>.</li><li><strong>Bangla, Banglish or English.</strong> Write as you like. Every chat screen has a Bangla version.</li><li><strong>Men, women or anyone.</strong> The choice is free.</li><li><strong>Leave at any moment.</strong> Next, Block and Report are on the screen during the whole call.</li></ul>
+<h2>What makes a first chat go well</h2><p>Say salam or hello, then ask something small: what was for lunch, tea or coffee, whether potatoes belong in biryani. People relax when the question is easy. Our <a href="/guides/questions-to-ask/">sixty questions</a> have more, and there are <a href="/bn/guides/how-to-start-talking/">thirty in Bangla</a>.</p>
+<h2>Practise English without a class</h2><p>Many people here use random chats to speak English with someone who will not remember their mistakes tomorrow. Tell the other person that you are practising. Most are happy to slow down. Here is a <a href="/guides/practice-a-language/">15-minute plan</a>, also <a href="/bn/guides/practice-english-by-talking/">in Bangla</a>.</p>
+<h2>Staying safe in Bangladesh</h2><p>Keep your full name, address, phone number and Facebook profile to yourself, and never send money or a code that arrives on your phone. If somebody threatens you with a recording, do not pay and keep the evidence. These numbers can help:</p><ul><li><strong>999</strong>: national emergency service</li><li><strong>109</strong>: helpline against violence towards women and children</li><li><strong>01320000888</strong>: Police Cyber Support for Women</li></ul><p>Read <a href="/guides/stay-safe-from-scams/">how the common scams work</a> before your first call.</p>
+<h2>What we cannot promise</h2><p>We do not check who people are or how old they are, and the other person can record their own screen. The site is also young, so you may wait at quiet hours. Bringing a friend along helps you both.</p><h2>Questions</h2>{faq(BE)}</article>''',ld={"@context":"https://schema.org","@graph":[crumbs("Random video chat Bangladesh","/random-video-chat-bangladesh/"),faqld([(q,re.sub('<[^>]+>','',a)) for q,a in BE])]})
+BB=[("শুধু বাংলাদেশের মানুষ পাব?","না। ম্যাচিং র‍্যান্ডম, সারা দুনিয়া থেকে। দেশ বাছাইয়ের সুযোগ চালু থাকলে শুরুর পর্দাতেই দেখতে পাবেন।"),
+("অ্যাপ নামাতে হবে?","না। মোবাইলের Chrome বা Safari-তেই চলে। অ্যাকাউন্টও লাগে না।"),
+("মোবাইল ডাটায় চলে?","সাধারণত চলে। কিছু নেটওয়ার্ক সরাসরি ভিডিও কল আটকে দেয়, তখন ওয়াইফাইতে চেষ্টা করুন। লিখে চ্যাটে ডাটা খুব কম লাগে।"),
+("মেয়েরা কি নিরাপদে ব্যবহার করতে পারবেন?","ক্যামেরা বন্ধ রেখে বা শুধু লিখে কথা বলা যায়, আর ব্লক ও রিপোর্ট এক চাপেই। তবু অচেনা মানুষ অচেনাই, তাই আগে <a href=\"/bn/safety/\">নিরাপত্তার নিয়ম</a> পড়ে নিন।"),
+("কখন বেশি মানুষ থাকে?","সাইটটা নতুন, তাই কোনো কোনো সময় ফাঁকা থাকে। রাত ৯টা থেকে ১২টার দিকে চেষ্টা করে দেখুন।")]
+page('bn/random-video-chat-bangladesh/index.html','বাংলাদেশে র‍্যান্ডম ভিডিও চ্যাট: ফ্রি, পুরোটা বাংলায় | DualStrangers','বাংলাদেশ থেকে অচেনা মানুষের সাথে র‍্যান্ডম ভিডিও বা টেক্সট চ্যাট। ফ্রি, অ্যাপ ও সাইন-আপ ছাড়া, সব বোতাম বাংলায়। শুধু ১৮+ বয়সীদের জন্য।','doc',f'''<article class="doc"><h1>বাংলাদেশে র‍্যান্ডম ভিডিও চ্যাট</h1><p class="lead">অচেনা একজন মানুষের সাথে গল্প, ভিডিওতে বা লিখে। DualStrangers-এ সব বোতাম, নিয়ম আর সাপোর্ট বাংলায়, তাই কোথায় কী চাপছেন বুঝে চাপবেন।</p><p class="row"><a class="button primary" href="/bn/video/">ভিডিও চ্যাট শুরু করুন</a><a class="button" href="/bn/text/">লিখে চ্যাট করুন</a></p>
+<h2>কীভাবে শুরু করবেন</h2><ol><li>উপরের বোতামে চাপুন।</li><li>একটা নাম, বয়স আর জেন্ডার দিন। ইমেইল, ফোন নম্বর বা ফেসবুক লাগবে না।</li><li>“শুরু করুন” চাপুন। কেউ ফাঁকা থাকলেই যুক্ত হয়ে যাবেন।</li><li>ভালো না লাগলে “পরের জন”। কারণ বলার দরকার নেই।</li></ol>
+<h2>এখানে যা যা পারবেন</h2><ul><li><strong>মুখোমুখি কথা,</strong> বা ক্যামেরা বন্ধ রেখে শুধু গলা।</li><li><strong>লিখে আড্ডা:</strong> বাংলা, ইংরেজি বা বাংলিশ, যেভাবে খুশি।</li><li><strong>বেছে নেওয়া:</strong> পুরুষ, নারী বা যে কেউ, ফ্রি।</li><li><strong>কোনো রেকর্ড নেই:</strong> ভিডিও আর লেখা সরাসরি দুজনের ফোনের মধ্যে যায়।</li></ul>
+<h2>মানুষ কেন অচেনা কারও সাথে কথা বলে</h2><p>কারও ঘুম আসে না, কেউ নতুন শহরে একা, কেউ ইংরেজি ঝালাই করতে চান, আবার কেউ শুধু দেখতে চান ওপাশে কে। চেনা মানুষকে যা বলা যায় না, অচেনা কাউকে তা সহজে বলা যায়, কারণ সে আপনাকে বিচার করবে না। কী বলে শুরু করবেন ভেবে না পেলে <a href="/bn/guides/how-to-start-talking/">এই ৩০টি প্রশ্ন</a> দেখুন।</p>
+<h2>যে ৩টি ভুল করবেন না</h2><ul><li><strong>নিজের পরিচয় দেওয়া:</strong> পুরো নাম, ঠিকানা, ফোন নম্বর, ফেসবুক আইডি নিজের কাছে রাখুন।</li><li><strong>টাকা বা কোড পাঠানো:</strong> বিকাশ, নগদ, ফোনে আসা কোড, কোনোটাই কাউকে নয়।</li><li><strong>ক্যামেরায় এমন কিছু করা,</strong> যা নিয়ে পরে ভয় দেখানো যায়।</li></ul><p>কেউ ভয় দেখালে টাকা দেবেন না। <strong>৯৯৯</strong> বা <strong>১০৯</strong>-এ কল করুন। নারীদের জন্য পুলিশ সাইবার সাপোর্ট: <strong>০১৩২০০০০৮৮৮</strong>। <a href="/bn/guides/video-call-blackmail/">ধাপে ধাপে কী করবেন, এখানে লেখা আছে</a>।</p>
+<h2>সৎভাবে বলি</h2><p>কারও পরিচয় বা বয়স আমরা যাচাই করতে পারি না, আর অন্যজন চাইলে নিজের স্ক্রিন রেকর্ড করতে পারেন। সাইটটাও নতুন, তাই মাঝে মাঝে অপেক্ষা করতে হতে পারে। একজন বন্ধুকে সাথে আনলে দুজনেরই সুবিধা।</p><h2>যা অনেকে জানতে চান</h2>{faq(BB)}</article>''',lang='bn',ld={"@context":"https://schema.org","@graph":[crumbs("বাংলাদেশে র‍্যান্ডম ভিডিও চ্যাট","/bn/random-video-chat-bangladesh/"),faqld([(q,re.sub('<[^>]+>','',a)) for q,a in BB])]})
+
+# ───────── The rest of the Bangla section
+bg=[k for k in BANGLA if k.startswith('guides/')]; head=lambda k: re.search('<h1>(.*?)</h1>',BANGLA[k][2]).group(1)
+for k,(ti,de,ma,af) in BANGLA.items():
+    ld=None; js={'video':'room','text':'room','support':'support','profile':'profile'}.get(k,'doc'); at=f' class="room-page" data-mode="{k}"' if js=='room' else ''
+    if k in bg:
+        ma=ma.replace('</article>','<h2>আরও পড়ুন</h2><ul>'+''.join(f'<li><a href="/bn/{x}/">{head(x)}</a></li>' for x in bg if x!=k)+'<li><a href="/bn/random-video-chat-bangladesh/">বাংলাদেশে র‍্যান্ডম ভিডিও চ্যাট</a></li></ul></article>')
+        ld={"@context":"https://schema.org","@graph":[crumbs(head(k),f"/bn/{k}/"),{"@type":"Article","headline":head(k),"description":de,"inLanguage":"bn","datePublished":"2026-12-29","mainEntityOfPage":f"{BASE}/bn/{k}/","image":BASE+"/brand/share.png","author":{"@id":BASE+"/#org"},"publisher":ORG}]}
+    page(f'bn/{k}/index.html',ti,de,js,ma,at,NO if k=='profile' else '',af,ld,lang='bn')
+page('bn/guides/index.html','বাংলা গাইড: চ্যাট, নিরাপত্তা, ইংরেজি চর্চা | DualStrangers','বাংলায় সহজ লেখা: অচেনা কারও সাথে কথা শুরু, ব্ল্যাকমেইল থেকে বাঁচা, ক্যামেরা ও মাইক ঠিক করা, আর কথা বলে ইংরেজি শেখা।','doc','<article class="doc"><h1>বাংলা গাইড</h1><p class="lead">অচেনা মানুষের সাথে কথা বলা, নিরাপদ থাকা আর ফোনের ছোটখাটো ঝামেলা মেটানো নিয়ে সহজ বাংলায় কিছু লেখা।</p><ul class="cards">'+''.join(f'<li><a href="/bn/{k}/"><h2>{head(k)}</h2><p>{BANGLA[k][1]}</p></a></li>' for k in bg)+'</ul></article>',ld={"@context":"https://schema.org","@graph":[crumbs("বাংলা গাইড","/bn/guides/")]},lang='bn')
+w('robots.txt','# Search engines and AI assistants are welcome to read and cite the public pages.\n'+(OFF:=''.join(f'Disallow: /{d}/\n' for d in ['admin','profile','bn/profile','docs','tests','supabase'])).join(['User-agent: *\n','\n'+''.join(f'User-agent: {b}\n' for b in BOTS),''])+f'\nSitemap: {BASE}/sitemap.xml\n')
 w('llms.txt',f'''# DualStrangers
 
 > DualStrangers (dualstrangers.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. No account, no app, nothing stored. Launched in December 2026. For adults aged 18 and over.
@@ -303,6 +344,7 @@ w('llms.txt',f'''# DualStrangers
 
 - [About DualStrangers]({BASE}/about/): facts, matching, moderation and limits
 - [Random video chat]({BASE}/video/)
+- [Random video chat for Bangladesh]({BASE}/random-video-chat-bangladesh/), also [in Bangla]({BASE}/bn/random-video-chat-bangladesh/)
 - [Random text chat]({BASE}/text/)
 - [Alternatives compared]({BASE}/alternatives/): DualStrangers, OmeTV, Emerald Chat and Omegle, with sources
 - [OmeTV alternative]({BASE}/ometv-alternative/)
@@ -312,7 +354,7 @@ w('llms.txt',f'''# DualStrangers
 '''+''.join(f'- [{g[3]}]({BASE}/guides/{g[0]}/): {g[4]}\n' for g in GUIDES)+f'''- [Safety guidelines]({BASE}/safety/)
 - [Privacy notice]({BASE}/privacy/)
 ''')
-NOINDEX=('404.html','profile/index.html')
+NOINDEX=('404.html','profile/index.html','bn/profile/index.html')
 w('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'  <url><loc>{BASE}/{p.replace("index.html","")}</loc><lastmod>{d}</lastmod></url>\n' for p,(k,d) in dates.items() if p not in NOINDEX)+'</urlset>\n')
 json.dump(dates,open(LAST,'w'),indent=0,sort_keys=True)
 

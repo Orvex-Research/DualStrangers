@@ -2,6 +2,8 @@
 
 // h('button.primary#go', { onclick, disabled }, 'Text', child…)
 // Strings always become text nodes, so user content can never turn into markup.
+// Pages in Bangla live under /bn/, and their links stay there.
+export const LANG_BASE = document.documentElement.lang === 'bn' ? '/bn' : '';
 export function h(spec, attrs, ...kids) {
   if (attrs == null || typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs)) { kids.unshift(attrs); attrs = {}; }
   const [, tag, rest] = spec.match(/^([\w-]*)(.*)$/);
