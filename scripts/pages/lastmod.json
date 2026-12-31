@@ -12,12 +12,12 @@
 "2026-12-25"
 ],
 "ar/index.html": [
-"ddefcacf5dd12310",
-"2026-12-27"
+"f60dc88473b316b1",
+"2026-12-31"
 ],
 "ar/ometv-alternative/index.html": [
-"5c509c997c95d3f9",
-"2026-12-27"
+"06abf693063407a2",
+"2026-12-31"
 ],
 "bn/guides/camera-mic-not-working/index.html": [
 "d3dde450941e1e67",
@@ -40,12 +40,12 @@
 "2026-12-29"
 ],
 "bn/index.html": [
-"1aed0134d9411998",
-"2026-12-29"
+"dd28cba3d2e208a0",
+"2026-12-31"
 ],
 "bn/ometv-alternative/index.html": [
-"e3ea96fc271becd0",
-"2026-12-29"
+"31e54e4542fc13c7",
+"2026-12-31"
 ],
 "bn/privacy/index.html": [
 "6600e1907a8db426",
@@ -80,52 +80,72 @@
 "2026-12-29"
 ],
 "de/index.html": [
-"777548ed75879bbc",
-"2026-12-27"
+"4cb6fb7bc8947990",
+"2026-12-31"
 ],
 "de/ometv-alternative/index.html": [
-"86d56a90f418df1c",
-"2026-12-25"
+"b0457e7e09ad72d7",
+"2026-12-31"
 ],
 "es/alternativa-ometv/index.html": [
-"0811c1d60cf7e8c8",
-"2026-12-25"
+"7e130880fd6c0ec4",
+"2026-12-31"
 ],
 "es/index.html": [
-"95775e92f35bd4ad",
-"2026-12-27"
+"202356222338c17b",
+"2026-12-31"
 ],
 "fr/alternative-ometv/index.html": [
-"593786bd29652c63",
-"2026-12-25"
+"95de4cb42d252c05",
+"2026-12-31"
 ],
 "fr/index.html": [
-"afb471c3df8c3725",
-"2026-12-27"
+"4993438db4c24e46",
+"2026-12-31"
+],
+"guides/best-time-to-meet-people/index.html": [
+"6368baf6e38ef311",
+"2026-12-31"
 ],
 "guides/camera-or-microphone-not-working/index.html": [
 "80267ae74818833b",
 "2026-12-27"
 ],
+"guides/for-parents/index.html": [
+"c2191747961f09ea",
+"2026-12-31"
+],
+"guides/games-to-play-on-video/index.html": [
+"30c58e200b155d52",
+"2026-12-31"
+],
+"guides/how-much-data-does-video-chat-use/index.html": [
+"232c71f566579fc9",
+"2026-12-31"
+],
 "guides/how-video-calls-connect/index.html": [
-"7f62eb867032ac0c",
-"2026-12-27"
+"abdddda2f0808c59",
+"2026-12-31"
 ],
 "guides/index.html": [
-"23dcdf73921ccf7b",
-"2026-12-27"
+"30779dd2a9c5caca",
+"2026-12-31"
+],
+"guides/is-random-video-chat-safe/index.html": [
+"657b5cd7fc2807dd",
+"2026-12-31"
 ],
 "guides/look-and-sound-good-on-video/index.html": [
 "c099165d5ae96059",
 "2026-12-27"
 ],
 "guides/nervous-before-a-video-chat/index.html": [
-"907e0847fe983aff",
-"2026-12-27"
+"655587ea1f4ef965",
+"2026-12-31"
 ],
 "guides/practice-a-language/index.html": [
-"8a66c3a026e1899f",
-"2026-12-27"
+"73dc6b7113d4171b",
+"2026-12-31"
 ],
 "guides/questions-to-ask/index.html": [
 "4b326efe1486dfae",
@@ -135,25 +155,37 @@
 "d3eb7cf239aa49cb",
 "2026-12-27"
 ],
+"guides/talking-to-strangers-when-lonely/index.html": [
+"8e54fcb08552ee02",
+"2026-12-31"
+],
+"guides/video-chat-manners/index.html": [
+"b881ff4dac43903a",
+"2026-12-31"
+],
+"guides/what-a-stranger-can-learn/index.html": [
+"9ec0bea166e7891c",
+"2026-12-31"
+],
 "hi/index.html": [
-"c16212e9ea3e6c4a",
-"2026-12-27"
+"990dfb5f7e123dfe",
+"2026-12-31"
 ],
 "hi/ometv-alternative/index.html": [
-"6097a37bcd7198ca",
-"2026-12-25"
+"381f81db72ba1d9f",
+"2026-12-31"
 ],
 "id/alternatif-ometv/index.html": [
-"fa15c6e20cc47661",
-"2026-12-25"
+"3741fe77c16f75af",
+"2026-12-31"
 ],
 "id/index.html": [
-"da113aba36271cad",
-"2026-12-27"
+"8b583507e943654f",
+"2026-12-31"
 ],
 "index.html": [
-"2d333f5526918935",
-"2026-12-27"
+"a3d735c041e9a513",
+"2026-12-31"
 ],
 "meet-new-people/index.html": [
 "24d65c309b172ae5",
@@ -176,12 +208,12 @@
 "2026-12-25"
 ],
 "pt/alternativa-ometv/index.html": [
-"f4312c84612e4e68",
-"2026-12-25"
+"e8ed119d4e69480d",
+"2026-12-31"
 ],
 "pt/index.html": [
-"7f5b8aa4b7840d00",
-"2026-12-27"
+"4a4087872482c334",
+"2026-12-31"
 ],
 "random-video-chat-bangladesh/index.html": [
 "7771c632d84f7802",
@@ -208,12 +240,12 @@
 "2026-12-25"
 ],
 "tr/index.html": [
-"03830725eeca4703",
-"2026-12-27"
+"ad342d108ff00f4d",
+"2026-12-31"
 ],
 "tr/ometv-alternatifi/index.html": [
-"a2f7d1a946cd7676",
-"2026-12-25"
+"6d566b8b379a5767",
+"2026-12-31"
 ],
 "video/index.html": [
 "8327194ec94b176a",

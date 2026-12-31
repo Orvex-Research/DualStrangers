@@ -205,3 +205,5 @@ button, .button { transition: background .25s ease, color .25s ease, transform .
 
 /* Bangla: joined letters need normal spacing and a little more height */
 :lang(bn) body, body:lang(bn) { font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla', 'Bangla Sangam MN', Inter, system-ui, sans-serif; } :lang(bn) :is(h1, h2, h3, p, a, button, span, strong, summary, li, label, td, th) { letter-spacing: 0; } :lang(bn) .hero h1 { line-height: 1.18; } :lang(bn) .doc h1 { line-height: 1.22; }
+
+.reads .cards { grid-template-columns: repeat(2, 1fr); margin: 1.6rem 0 1.2rem; } .reads .cards h3 { margin: 0 0 .25rem; color: var(--link); } .reads .cards p { color: var(--body); } @media (max-width: 899px) { .reads .cards { grid-template-columns: 1fr; } }

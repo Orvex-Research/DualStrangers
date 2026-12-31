@@ -6,6 +6,9 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.do
 from lang import T,NAMES,TALKS
 from alt import A as ALTS
 from guides import G as GUIDES
+from guides_more import G2
+GUIDES=G2[:3]+GUIDES+G2[3:]
+from alt_more import M as ALTMORE
 from bangla import B as BANGLA
 root=os.path.dirname(os.path.dirname(HERE))
 def w(p,s):
@@ -146,6 +149,10 @@ def landing(l):
     versus="""<section class="band wrap"><h2>Not another dating app</h2><p class="lead">People meet here to talk. Sometimes it becomes a friendship or more, but nobody has to sell themselves first.</p><div class="versus"><table><thead><tr><th></th><th>DualStrangers</th><th>A typical dating app</th></tr></thead><tbody>
 <tr><th>To get started</th><td>A name, your age and your gender</td><td>An account, photos and a written profile</td></tr><tr><th>First conversation</th><td>As soon as someone is free</td><td>After you both like each other’s profile</td></tr><tr><th>Who you meet</th><td>Someone at random: men, women or anyone</td><td>People you choose from profiles</td></tr><tr><th>What stays behind</th><td>No chat history</td><td>Matches and messages in your account</td></tr><tr><th>Best for</th><td>Talking to someone new right now</td><td>Looking for a partner near you</td></tr></tbody></table></div><p><a href="/meet-new-people/">More about meeting people without an app</a></p></section>""" if l=='en' else ''
     qs=[(h(f'q{n}'),h(f'r{n}')) for n in range(1,5)]
+    # Articles on the home page, where there are articles in that language.
+    pick={'en':[(f'/guides/{g[0]}/',g[3],g[4]) for s in ['is-random-video-chat-safe','questions-to-ask','stay-safe-from-scams','games-to-play-on-video','what-a-stranger-can-learn','practice-a-language'] for g in GUIDES if g[0]==s],'bn':[(f'/bn/{k}/',re.search('<h1>(.*?)</h1>',v[2]).group(1),v[1]) for k,v in BANGLA.items() if k.startswith('guides/')]}.get(l)
+    rh,rl,ra={'en':('Worth reading first','Our own guides on conversation, safety and the technology behind a call.','All guides'),'bn':('আগে পড়ে নিন','কথা শুরু করা, নিরাপদ থাকা আর ফোনের ঝামেলা মেটানো নিয়ে আমাদের লেখা।','সব গাইড')}.get(l,('','',''))
+    reads=f'<section class="band wrap reads"><h2>{rh}</h2><p class="lead">{rl}</p><ul class="cards">'+''.join(f'<li><a href="{u}"><h3>{x}</h3><p>{y}</p></a></li>' for u,x,y in pick)+f'</ul><p><a href="/guides/">{ra}</a></p></section>' if pick else ''
     body=f"""<div class="landing">
 <section class="hero"><div class="wrap"><div><h1>{h('h1')}</h1><p class="lead">{h('lead')}</p><div class="row"><a class="button big white" href="/video/">{h('video')}</a><a class="button big clear" href="/text/">{h('text')}</a></div><small>{h('small')}{' '+h('note') if h('note') else ''}</small></div>{app}</div></section>
 <ul class="facts wrap">{''.join(f"<li><strong>{h(f'f{n}')}</strong><span>{h(f'f{n}s')}</span></li>" for n in range(1,5))}</ul>
@@ -155,6 +162,7 @@ def landing(l):
 <div class="pair"><div><h3>{h('b')}</h3><p>{h('bt')}</p><p><a href="/text/">{h('text')}</a></p></div><div class="field-art" aria-hidden="true"><div class="paper gone"><p>{h('m1')}</p><p class="me">{h('m2')}</p><p>{h('m3')}</p></div></div></div>
 <div class="pair"><div><h3>{h('c')}</h3><p>{h('ct')}</p></div><div class="field-art" aria-hidden="true"><div class="paper"><div class="choice"><span>{h('men')}</span><span>{h('women')}</span><span>{h('anyone')}</span></div><p class="fake">{h('start')}</p></div></div></div></section>
 {talks}
+{reads}
 {versus}
 {AD}
 <section class="night"><div class="wrap"><h2>{h('n')}</h2><ul class="steps"><li>{ic('next')}<h3>{h('n1')}</h3><p>{h('n1t')}</p></li><li>{ic('user')}<h3>{h('n2')}</h3><p>{h('n2t')}</p></li><li>{ic('shield')}<h3>{h('n3')}</h3><p>{h('n3t')}</p></li></ul><p><a href="/safety/">{h('safety')}</a></p></div></section>
@@ -189,7 +197,7 @@ page('ometv-alternative/index.html','OmeTV Alternative (Ome TV): Free Random Vid
 for l,a in ALTS.items():
     q=[(a['q1'],a['r1']),(a['q2'],a['r2']),(T[l]['q3'],T[l]['r3'])]; u=OALT[l]
     page(u[1:]+'index.html',a['title'],a['desc'],'doc',f"""<article class="doc"><h1>{a['h1']}</h1><p class="lead">{a['lead']}</p><p class="row"><a class="button primary" href="/video/">{T[l]['video']}</a><a class="button" href="/text/">{T[l]['text']}</a></p><p><small>{T[l]['small']} {T[l]['note']}</small></p>
-<h2>{a['why']}</h2><ul>{''.join(f"<li>{a[f'b{n}']}</li>" for n in range(1,5))}</ul><h2>{a['other']}</h2><ul>{''.join(f"<li>{a[f'o{n}']}</li>" for n in range(1,4))}</ul><p><a href="/{l}/">DualStrangers</a></p><h2>{T[l]['fh']}</h2>{faq(q)}</article>""",lang=l,alts=OALT,ld={"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","name":a['link'],"itemListElement":[{"@type":"ListItem","position":1,"name":"DualStrangers","item":f"{BASE}/{l}/"},{"@type":"ListItem","position":2,"name":a['link'],"item":BASE+u}]},{**faqld(q),"inLanguage":l}]})
+<h2>{a['why']}</h2><ul>{''.join(f"<li>{a[f'b{n}']}</li>" for n in range(1,5))}</ul><h2>{a['other']}</h2><ul>{''.join(f"<li>{a[f'o{n}']}</li>" for n in range(1,4))}</ul><h2>{ALTMORE[l][0]}</h2><ol>{''.join(f'<li>{x}</li>' for x in ALTMORE[l][1])}</ol><h2>{ALTMORE[l][2]}</h2><ul>{''.join(f'<li>{x}</li>' for x in ALTMORE[l][3])}</ul><p>{ALTMORE[l][4]}</p><p><a href="/{l}/">DualStrangers</a></p><h2>{T[l]['fh']}</h2>{faq(q)}</article>""",lang=l,alts=OALT,ld={"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","name":a['link'],"itemListElement":[{"@type":"ListItem","position":1,"name":"DualStrangers","item":f"{BASE}/{l}/"},{"@type":"ListItem","position":2,"name":a['link'],"item":BASE+u}]},{**faqld(q),"inLanguage":l}]})
 AQ=[("What is DualStrangers?","DualStrangers (dualstrangers.cv) is a free website that introduces two adults at random for a one-to-one video or text chat. It needs no account and runs in the browser."),
 ("Is DualStrangers the same as Twin Strangers?","No. Twin Strangers looks for people who look alike. DualStrangers connects two strangers for a conversation and does not compare faces."),
 ("Is DualStrangers legitimate?","It is a working service that you can try without giving an email address, phone number or payment. Like every site of this kind it cannot check who the other person is, so read the safety guidelines first."),

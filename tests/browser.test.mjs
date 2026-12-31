@@ -196,7 +196,7 @@ test('search engines: unique titles, canonical links, valid structured data, no 
     assert.equal(r.status, 200); assert.ok(!seen.has(title) && !/noindex/.test(t), path); seen.add(title); assert.ok(desc.length > 60 && desc.length < 168, `${path} ${desc.length}`);
     assert.ok(t.includes(`<link rel="canonical" href="https://dualstrangers.cv${path}">`)); for (const [, j] of t.matchAll(/ld\+json">(.*?)<\/script>/g)) JSON.parse(j);
   }
-  assert.equal(seen.size, 52);
+  assert.equal(seen.size, 60);
   for (const p of ['/', '/es/', '/hi/']) { const t = await (await fetch(BASE + p)).text(); assert.equal([...t.matchAll(/hreflang="([\w-]+)" href="https/g)].length, 11, 'every language lists all others and x-default'); }
   const page = await (await fetch(BASE + '/admin/login/')).text(), v = page.match(/login\.js(\?v=\w{10})"/)[1], js = await (await fetch(BASE + '/assets/js/admin/core.js')).text();
   assert.ok(js.includes(`from '/config.js${v}'`) && !/from '[^']+\.js'/.test(js), 'every import carries the version'); assert.match((await fetch(BASE + '/brand/share.png')).headers.get('content-type'), /png/);
@@ -216,7 +216,7 @@ test('no page errors, CSP violations or console errors anywhere', () => assert.d
 
 test('the daily search check passes on this build', async () => {
   const { execFile } = await import('node:child_process'), out = await new Promise(r => execFile('node', [new URL('../scripts/seo-check.mjs', import.meta.url).pathname, BASE], (e, o) => r(o)));
-  assert.match(out, /All good: 52 pages/);
+  assert.match(out, /All good: 60 pages/);
 });
 
 test('the start screen fits every window without inner scrollbars', async () => {
